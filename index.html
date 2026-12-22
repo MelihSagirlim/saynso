@@ -1,0 +1,818 @@
+<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;height:100%}</style><title>Saynso</title>
+<meta name="claude:search" content="Saynso is a top-down 3D browser game set in a large science laboratory. You steer a small robot through six rooms, open the computer terminal in each room with the E key, answer a physics question about solid pressure with step-by-step feedback, and unlock the door to the next room. Neon cyan and magenta glitch typography inside a digital monitor frame. Similar to a lab escape room or educational puzzle adventure.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;500;600;700&family=Oxanium:wght@500;700;800&display=swap">
+<style>
+/* Concept: a dark neon lab console. Cyan and magenta split-signal glitch type on deep navy, white-hot text, scanlines. */
+:root{
+  --bg:#040a12; --ink:#eaf7ff; --dim:#8fb2c8; --cyan:#19e3ff; --mag:#ff2bd6;
+  --ok:#2dffa4; --warn:#ffb04a; --panel:#061827; --panel2:#0a2236; --line:rgba(25,227,255,.35);
+  --font-d:'Oxanium','Orbitron','Segoe UI',system-ui,sans-serif;
+  --font-b:'Exo 2','Segoe UI',system-ui,sans-serif;
+  color-scheme:dark;
+}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-b);overflow:hidden;-webkit-user-select:none;user-select:none}
+#app{position:relative;height:100%;width:100%;overflow:hidden;background:var(--bg)}
+#stage{position:absolute;inset:0}
+#stage canvas{display:block;width:100%;height:100%}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+
+/* split-signal type */
+.glitch{position:relative;display:inline-block;font-family:var(--font-d);font-weight:800;color:#fff;letter-spacing:.08em;line-height:1.05;
+  text-shadow:-2px 0 var(--cyan),2px 0 var(--mag)}
+.glitch::before,.glitch::after{content:attr(data-text);position:absolute;left:0;top:0;width:100%;pointer-events:none;opacity:0}
+.glitch::before{color:var(--cyan);animation:gA 5.2s infinite steps(1)}
+.glitch::after{color:var(--mag);animation:gB 4.3s infinite steps(1)}
+.glitch.slit{-webkit-mask-image:linear-gradient(#000 0 45%,transparent 45% 51%,#000 51% 100%);mask-image:linear-gradient(#000 0 45%,transparent 45% 51%,#000 51% 100%)}
+.glitch.sm{font-size:1.05rem;text-shadow:-1px 0 var(--cyan),1px 0 var(--mag)}
+@keyframes gA{0%,88%,100%{opacity:0}89%{opacity:.95;clip-path:inset(18% 0 58% 0);transform:translateX(-7px)}93%{opacity:.95;clip-path:inset(62% 0 12% 0);transform:translateX(6px)}96%{opacity:.9;clip-path:inset(36% 0 40% 0);transform:translateX(-3px)}}
+@keyframes gB{0%,82%,100%{opacity:0}83%{opacity:.95;clip-path:inset(48% 0 30% 0);transform:translateX(7px)}87%{opacity:.95;clip-path:inset(8% 0 72% 0);transform:translateX(-6px)}91%{opacity:.9;clip-path:inset(70% 0 6% 0);transform:translateX(4px)}}
+.rt{text-shadow:-1px 0 rgba(25,227,255,.55),1px 0 rgba(255,43,214,.5)}
+.scan{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.2) 0 1px,transparent 1px 3px);mix-blend-mode:multiply;z-index:5}
+
+/* overlays */
+.ov{position:absolute;inset:0;display:grid;place-items:center;text-align:center;
+  padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));z-index:30;
+  background:radial-gradient(ellipse at 50% 45%,rgba(4,10,18,.35),rgba(4,10,18,.88) 80%)}
+.ov .inner{display:flex;flex-direction:column;align-items:center;gap:clamp(14px,3vh,26px);max-width:760px;position:relative;z-index:6}
+.title{font-size:clamp(3.4rem,15vw,9.5rem)}
+.sub{font-size:clamp(.95rem,2.2vw,1.2rem);color:var(--dim);max-width:34em;line-height:1.5}
+.btn{font-family:var(--font-d);font-weight:800;letter-spacing:.2em;text-transform:uppercase;font-size:clamp(1rem,2.4vw,1.35rem);
+  padding:.9em 2.4em;border:2px solid var(--cyan);background:rgba(25,227,255,.1);color:#fff;border-radius:6px;cursor:pointer;
+  box-shadow:0 0 22px rgba(25,227,255,.35),inset 0 0 18px rgba(25,227,255,.15);text-shadow:-1px 0 var(--cyan),1px 0 var(--mag);transition:transform .12s,box-shadow .12s,background .12s}
+.btn:hover{background:rgba(25,227,255,.24);box-shadow:0 0 34px rgba(25,227,255,.6),inset 0 0 22px rgba(25,227,255,.25);transform:translateY(-1px)}
+.btn:active{transform:translateY(1px)}
+.btn.ok{border-color:var(--ok);background:rgba(45,255,164,.12);box-shadow:0 0 22px rgba(45,255,164,.35),inset 0 0 18px rgba(45,255,164,.15)}
+.keys{display:flex;gap:18px;flex-wrap:wrap;justify-content:center;color:var(--dim);font-size:.9rem}
+kbd{font-family:var(--font-d);font-weight:700;border:1px solid var(--line);border-bottom-width:3px;border-radius:5px;padding:1px 7px;color:#fff;background:rgba(10,34,54,.8);font-size:.85em}
+
+/* HUD */
+#hud{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;pointer-events:none;z-index:10;
+  padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left))}
+.hudbox{background:rgba(4,12,22,.72);border:1px solid var(--line);border-radius:8px;padding:8px 14px;display:flex;flex-direction:column;gap:2px;backdrop-filter:blur(4px)}
+#hudRoom{font-family:var(--font-d);font-weight:700;letter-spacing:.14em;font-size:.82rem;color:var(--cyan)}
+#prompt{position:absolute;left:50%;bottom:max(28px,calc(env(safe-area-inset-bottom) + 18px));transform:translateX(-50%);z-index:12;
+  font-family:var(--font-d);font-weight:700;letter-spacing:.12em;font-size:clamp(.9rem,2.4vw,1.15rem);color:#fff;padding:.7em 1.4em;border-radius:8px;
+  background:rgba(4,12,22,.82);border:1px solid var(--cyan);box-shadow:0 0 22px rgba(25,227,255,.4);cursor:pointer;white-space:nowrap;max-width:calc(100% - 32px);overflow:hidden;text-overflow:ellipsis}
+#prompt.lock{border-color:var(--warn);box-shadow:0 0 22px rgba(255,176,74,.35);cursor:default;color:var(--warn)}
+#toast{position:absolute;left:50%;top:22%;transform:translateX(-50%);z-index:14;font-family:var(--font-d);font-weight:800;letter-spacing:.14em;font-size:clamp(1rem,3vw,1.5rem);
+  color:#fff;padding:.7em 1.5em;background:rgba(4,12,22,.85);border:1px solid var(--ok);border-radius:8px;box-shadow:0 0 26px rgba(45,255,164,.45);opacity:0;pointer-events:none;transition:opacity .35s;text-align:center;max-width:calc(100% - 32px)}
+#toast.on{opacity:1}
+#fade{position:absolute;inset:0;background:#02060c;opacity:0;pointer-events:none;transition:opacity .55s;z-index:40}
+#fade.on{opacity:1;pointer-events:auto}
+
+/* touch controls */
+#touch{position:absolute;left:0;right:0;bottom:0;z-index:11;display:flex;justify-content:space-between;align-items:flex-end;pointer-events:none;
+  padding:0 max(16px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+#touch button{pointer-events:auto;width:58px;height:58px;border-radius:14px;border:1px solid var(--line);background:rgba(4,12,22,.7);font-family:var(--font-d);font-weight:800;font-size:1.2rem;touch-action:none}
+.dpad{display:grid;grid-template-columns:repeat(3,58px);grid-template-rows:repeat(3,58px);gap:4px}
+.dpad [data-k=up]{grid-column:2;grid-row:1}.dpad [data-k=left]{grid-column:1;grid-row:2}.dpad [data-k=right]{grid-column:3;grid-row:2}.dpad [data-k=down]{grid-column:2;grid-row:3}
+#tE{width:76px!important;height:76px!important;border-radius:50%!important;border-color:var(--cyan)!important;color:var(--cyan)}
+
+/* monitor */
+#monitor{position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:rgba(2,6,12,.8);backdrop-filter:blur(3px);
+  padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.bezel{width:min(1260px,100%);height:min(880px,100%);display:flex;flex-direction:column;gap:8px;padding:20px 20px 8px;border-radius:26px;position:relative;
+  background:
+   radial-gradient(circle at 13px 13px,#6b7787 0 3px,transparent 4px),radial-gradient(circle at calc(100% - 13px) 13px,#6b7787 0 3px,transparent 4px),
+   radial-gradient(circle at 13px calc(100% - 13px),#6b7787 0 3px,transparent 4px),radial-gradient(circle at calc(100% - 13px) calc(100% - 13px),#6b7787 0 3px,transparent 4px),
+   linear-gradient(150deg,#323d4a,#171d26 55%,#0e1319);
+  box-shadow:0 30px 80px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.12),0 0 0 1px #05080c}
+.screen{flex:1;min-height:0;position:relative;display:flex;flex-direction:column;border-radius:10px;overflow:hidden;
+  background:radial-gradient(ellipse at 50% 0,#0b2c48,#04121f 72%);border:1px solid var(--line);
+  box-shadow:inset 0 0 70px rgba(25,227,255,.14),0 0 26px rgba(25,227,255,.28)}
+.topbar{display:flex;align-items:center;gap:14px;padding:9px 16px;border-bottom:1px solid var(--line);background:rgba(6,24,39,.9);font-family:var(--font-d);font-weight:700;letter-spacing:.12em;font-size:.8rem;color:var(--cyan);flex-wrap:wrap}
+.topbar .sp{flex:1}
+.topbar button{background:transparent;border:1px solid var(--line);border-radius:5px;padding:4px 10px;cursor:pointer;font-family:var(--font-d);font-weight:700;letter-spacing:.1em;font-size:.72rem;color:var(--ink)}
+.topbar button:hover{border-color:var(--cyan)}
+.cols{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}
+.cols>section{min-height:0;overflow:auto;padding:20px 24px;display:flex;flex-direction:column;gap:14px}
+#qLeft{border-right:1px solid var(--line)}
+.imgwrap{align-self:flex-start;background:#fff;border-radius:8px;padding:6px;border:1px solid var(--cyan);box-shadow:0 0 18px rgba(25,227,255,.3);max-width:100%}
+#qImg{display:block;max-width:100%;max-height:min(42vh,420px);height:auto;width:auto}
+#qStem p,#qPrompt p{margin:0 0 .7em;line-height:1.55;font-size:clamp(.98rem,1.45vw,1.2rem);font-weight:500}
+#qStem p.ask{font-weight:700;color:#fff}
+.tag{font-family:var(--font-d);font-weight:800;letter-spacing:.2em;font-size:.78rem;color:var(--mag);display:flex;align-items:center;gap:10px;text-shadow:0 0 10px rgba(255,43,214,.6)}
+.tag::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--mag),transparent)}
+#qOpts{display:flex;flex-direction:column;gap:10px}
+.opt{display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px;align-items:start;text-align:left;width:100%;padding:12px 14px;
+  border:1px solid var(--line);background:rgba(10,34,54,.72);border-radius:8px;cursor:pointer;font-size:clamp(.95rem,1.4vw,1.12rem);line-height:1.45;font-weight:500;
+  text-shadow:-1px 0 rgba(25,227,255,.4),1px 0 rgba(255,43,214,.35);transition:border-color .12s,box-shadow .12s,background .12s}
+.opt b{font-family:var(--font-d);font-weight:800;display:grid;place-items:center;width:30px;height:30px;border:1px solid var(--cyan);border-radius:6px;color:var(--cyan);font-size:.95rem;text-shadow:none}
+.opt:hover:not(:disabled){border-color:var(--cyan);background:rgba(25,227,255,.12);box-shadow:0 0 16px rgba(25,227,255,.35)}
+.opt:disabled{cursor:default}
+.opt:disabled:not(.ok):not(.bad){opacity:.42}
+.opt.picked{border-color:var(--cyan);background:rgba(25,227,255,.2);box-shadow:0 0 16px rgba(25,227,255,.4)}
+.opt.ok{border-color:var(--ok);background:rgba(45,255,164,.16);box-shadow:0 0 16px rgba(45,255,164,.4)}
+.opt.ok b{border-color:var(--ok);color:var(--ok)}
+.opt.bad{border-color:var(--warn);background:rgba(255,176,74,.15);box-shadow:0 0 16px rgba(255,176,74,.35)}
+.opt.bad b{border-color:var(--warn);color:var(--warn)}
+.fb.ok{border-left-color:var(--ok);background:rgba(45,255,164,.08)}
+.fb.bad{border-left-color:var(--warn);background:rgba(255,176,74,.08)}
+.reward{display:inline-flex;align-items:center;gap:6px;margin-top:10px;font-family:var(--font-d);font-weight:800;letter-spacing:.12em;font-size:.95rem;color:#fff;
+  padding:4px 12px 4px 8px;border:1px solid var(--line);border-radius:999px;background:rgba(4,12,22,.6);animation:pop .5s ease-out}
+@keyframes pop{0%{transform:scale(.6);opacity:0}60%{transform:scale(1.15);opacity:1}100%{transform:scale(1)}}
+.star{width:22px;height:22px;display:block;filter:drop-shadow(0 0 5px rgba(255,255,255,.35))}
+.skull{width:56px;height:56px;display:block;filter:drop-shadow(0 0 8px rgba(255,255,255,.4))}
+/* score HUD */
+.hudbtn{pointer-events:auto;cursor:pointer;background:rgba(4,12,22,.72);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-family:var(--font-d);font-weight:800;letter-spacing:.12em;font-size:.78rem;color:var(--ink);display:flex;align-items:center;gap:8px;backdrop-filter:blur(4px)}
+.hudbtn:hover{border-color:var(--cyan)}
+#hudR{display:flex;gap:10px;align-items:stretch}
+#hudScore{flex-direction:row;align-items:center;gap:14px;padding:8px 14px}
+#hudScore .pts{font-family:var(--font-d);font-weight:800;letter-spacing:.1em;font-size:1.05rem;color:#fff}
+#hudScore .pts small{font-size:.62rem;color:var(--dim);letter-spacing:.2em;margin-left:4px}
+#hudScore .st{display:flex;align-items:center;gap:4px;font-family:var(--font-d);font-weight:800;font-size:.95rem}
+#hudScore .star{width:20px;height:20px}
+/* result card */
+#qRes{display:flex;flex-direction:column;align-items:center;text-align:center;gap:14px;padding:10px 6px}
+#qRes .stars{display:flex;gap:10px;align-items:center;justify-content:center;min-height:60px;flex-wrap:wrap}
+#qRes .stars .star{width:54px;height:54px;animation:pop .6s ease-out backwards}
+#qRes .stars .star:nth-child(2){animation-delay:.18s}#qRes .stars .star:nth-child(3){animation-delay:.36s}
+#qRes .skull{width:96px;height:96px}
+#qRes .pt{font-family:var(--font-d);font-weight:800;font-size:clamp(2rem,5vw,3rem);letter-spacing:.08em;color:#fff;text-shadow:-2px 0 var(--cyan),2px 0 var(--mag)}
+#qRes .rt1{font-family:var(--font-d);font-weight:800;letter-spacing:.08em;font-size:clamp(1.05rem,1.9vw,1.4rem);line-height:1.35;color:#fff}
+#qRes .rt2{font-family:var(--font-d);font-weight:700;letter-spacing:.14em;color:var(--warn);font-size:1rem}
+#qRes.t-full .rt1{color:var(--ok)}#qRes.t-skull .rt1{color:#ff5a6e}
+/* chapter select */
+#chapters{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;max-width:860px}
+.card{width:min(260px,44vw);text-align:left;padding:14px 16px;border:1px solid var(--line);border-radius:10px;background:rgba(6,24,39,.8);cursor:pointer;display:flex;flex-direction:column;gap:4px;transition:border-color .12s,box-shadow .12s,transform .12s}
+.card:hover:not(:disabled){border-color:var(--cyan);transform:translateY(-2px)}
+.card.sel{border-color:var(--cyan);box-shadow:0 0 22px rgba(25,227,255,.5),inset 0 0 20px rgba(25,227,255,.12);background:rgba(25,227,255,.1)}
+.card small{font-family:var(--font-d);font-weight:800;letter-spacing:.22em;font-size:.68rem;color:var(--mag)}
+.card h3{margin:0;font-family:var(--font-d);font-weight:800;letter-spacing:.08em;font-size:1.25rem;color:#fff}
+.card p{margin:0;font-size:.85rem;color:var(--dim);line-height:1.35}
+.card:disabled{opacity:.45;cursor:default;border-style:dashed}
+.card .sc{font-family:var(--font-d);font-weight:700;font-size:.75rem;color:var(--ok);letter-spacing:.1em}
+.tagc{justify-content:center}
+/* mystery message */
+#msg .box{max-width:min(720px,100%);display:flex;flex-direction:column;align-items:center;gap:16px;padding:clamp(18px,4vw,34px);border:1px solid var(--cyan);border-radius:14px;background:rgba(4,14,26,.92);
+  box-shadow:0 0 40px rgba(25,227,255,.35),inset 0 0 30px rgba(25,227,255,.08);position:relative;z-index:6}
+#msg .env{font-size:2.2rem;line-height:1;filter:drop-shadow(0 0 10px rgba(25,227,255,.8))}
+#msgSub{font-family:var(--font-d);font-weight:700;letter-spacing:.14em;color:var(--cyan);font-size:.95rem}
+#msgBody{font-size:clamp(1rem,2.1vw,1.3rem);line-height:1.6;font-weight:500;white-space:pre-line;max-height:46vh;overflow:auto}
+#msgBody.big{font-family:var(--font-d);font-weight:800;letter-spacing:.06em;font-size:clamp(1.3rem,3.2vw,2rem);line-height:1.35}
+/* end summary */
+#sum{width:min(560px,100%);display:flex;flex-direction:column;gap:6px;text-align:left}
+#sum .row{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;padding:6px 12px;border:1px solid var(--line);border-radius:6px;background:rgba(6,24,39,.7);font-size:.88rem}
+#sum .row b{font-family:var(--font-d);letter-spacing:.06em}
+#sum .row .stx{display:flex;gap:2px;align-items:center;min-width:80px;justify-content:flex-end}
+#sum .row .star{width:16px;height:16px}#sum .row .skull{width:20px;height:20px}
+#sum .tot{font-family:var(--font-d);font-weight:800;font-size:1.4rem;letter-spacing:.1em;text-align:center;margin-top:6px}
+
+.fb{border-left:3px solid var(--cyan);padding:12px 16px;background:rgba(25,227,255,.07);border-radius:0 8px 8px 0}
+.fb small{display:block;font-family:var(--font-d);font-weight:800;letter-spacing:.2em;font-size:.7rem;color:var(--dim);margin-bottom:6px}
+#fbText{font-size:clamp(.98rem,1.5vw,1.18rem);line-height:1.55;font-weight:500;min-height:3em}
+#qNext{display:flex;justify-content:flex-end}
+.chin{display:flex;align-items:center;justify-content:center;gap:10px;height:22px;font-family:var(--font-d);font-weight:800;letter-spacing:.35em;font-size:.62rem;color:#59677a}
+.led{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 10px var(--ok)}
+.glitchflick{animation:flick 7s infinite steps(1)}
+@keyframes flick{0%,95%,100%{transform:none}96%{transform:translateX(-2px)}97%{transform:translateX(3px);filter:hue-rotate(25deg)}98%{transform:none}}
+
+@media (max-width:820px){
+  .bezel{padding:12px 10px 6px;border-radius:18px}
+  .cols{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,.85fr) minmax(0,1.15fr)}
+  #qLeft{border-right:0;border-bottom:1px solid var(--line)}
+  .cols>section{padding:12px 14px}
+  #qImg{max-height:26vh}
+  .hudbtn span.l{display:none}
+}
+@media (prefers-reduced-motion:reduce){.glitch::before,.glitch::after,.glitchflick{animation:none!important}#fade{transition:none}}
+
+/* start screen: poster + music */
+#start .inner{max-width:1040px;flex-direction:row;align-items:center;justify-content:center;gap:clamp(18px,4vw,52px)}
+#start .poster{height:min(88vh,780px);aspect-ratio:3/4;object-fit:cover;border-radius:14px;border:1px solid var(--line);box-shadow:0 0 40px rgba(25,227,255,.28),0 10px 40px rgba(0,0,0,.6);flex:0 1 auto;min-width:0}
+#start .side{display:flex;flex-direction:column;align-items:center;gap:clamp(14px,3vh,26px);flex:1 1 320px;min-width:0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+#musicBtn{position:absolute;top:max(14px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right));z-index:8;font-family:var(--font-d);font-weight:700;letter-spacing:.12em;font-size:.8rem;color:#fff;background:rgba(4,12,22,.78);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer}
+#musicBtn:hover{border-color:var(--cyan)}
+@media (max-width:820px),(orientation:portrait){
+  #start .inner{flex-direction:column;gap:12px}
+  #start .poster{height:min(40vh,420px)}
+  #start .side{flex:0 0 auto;width:100%}
+  #start .keys{display:none}
+}
+#start{overflow:auto}
+@media (max-height:480px){
+  #start .inner{gap:16px}
+  #start .poster{height:86vh}
+  #start .tag{display:none}
+  #start #chapters .card:disabled{display:none}
+  #start #chapters .card p{display:none}
+  #start .side{gap:10px}
+  #start .btn{padding:.6em 1.8em;font-size:1rem}
+  #start .keys{display:none}
+}
+/* medal result */
+#qRes .medalrow{display:flex;gap:18px;align-items:center;justify-content:center;flex-wrap:wrap}
+#qRes .medal{height:clamp(120px,22vh,190px);width:auto;filter:drop-shadow(0 6px 14px rgba(0,0,0,.6));animation:pop .7s ease-out backwards}
+#qRes .mside{display:flex;flex-direction:column;align-items:center;gap:8px}
+#qRes .mname{font-family:var(--font-d);font-weight:800;letter-spacing:.14em;font-size:clamp(1.05rem,2.2vw,1.45rem);color:#fff}
+#qRes.t-full .mname{color:#ffd54a}#qRes.t-small .mname{color:#e3e9f0}#qRes.t-yellow .mname{color:#e8955a}#qRes.t-skull .mname{color:#ff5a6e}
+#qRes .rtm{font-size:clamp(.88rem,1.5vw,1rem);line-height:1.55;color:var(--dim);max-width:36em}
+#qRes .stars .star{width:40px;height:40px}
+#sum .row{grid-template-columns:1fr auto auto auto}
+#sum .row .md{width:26px;display:flex;justify-content:center}#sum .row .md img{height:26px;width:auto}
+/* end screen */
+.conf{position:absolute;top:-20px;width:9px;height:14px;opacity:.85;animation:fall linear infinite;z-index:1}
+@keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
+.big2{font-size:clamp(2.4rem,9vw,6rem)}
+</style>
+
+<div id="app">
+  <div id="stage"></div>
+
+  <div id="hud" hidden>
+    <div class="hudbox"><span class="glitch sm" data-text="SAYNSO">SAYNSO</span><span id="hudRoom">LAB-01 · ODA 1/6</span></div>
+    <div id="hudR">
+      <button class="hudbtn" id="hudMsg" type="button" aria-label="Gizemli Mesaj">✉ <span class="l">GİZEMLİ MESAJ</span></button>
+      <button class="hudbtn" id="hudMenu" type="button" aria-label="Bölümler">☰ <span class="l">BÖLÜMLER</span></button>
+      <div class="hudbox" id="hudScore" role="img" aria-label="Puan"></div>
+    </div>
+  </div>
+  <button id="prompt" hidden></button>
+  <div id="toast"></div>
+
+  <div id="touch" hidden>
+    <div class="dpad"><button data-k="up" aria-label="Yukarı">▲</button><button data-k="left" aria-label="Sol">◀</button><button data-k="right" aria-label="Sağ">▶</button><button data-k="down" aria-label="Aşağı">▼</button></div>
+    <button id="tE" aria-label="Etkileşim">E</button>
+  </div>
+
+  <div id="monitor" hidden>
+    <div class="bezel">
+      <div class="screen glitchflick">
+        <div class="topbar">
+          <span class="glitch sm" data-text="SAYNSO">SAYNSO</span>
+          <span id="mTitle">LAB-01 · TERMİNAL</span>
+          <span class="sp"></span>
+          <span id="mCount">SORU 1 / 6</span>
+          <span id="mScore"></span>
+          <button id="mClose" type="button">✕ KAPAT · Esc</button>
+        </div>
+        <div class="cols">
+          <section id="qLeft">
+            <div class="tag">SORU</div>
+            <div class="imgwrap"><img id="qImg" alt="Soru görseli"></div>
+            <div id="qStem" class="rt"></div>
+          </section>
+          <section id="qRight">
+            <div class="tag" id="qTag">ANA SORU</div>
+            <div id="qPrompt" class="rt"></div>
+            <div id="qOpts"></div>
+            <div class="fb" id="qFb" hidden><div id="fbText" class="rt"></div><div id="fbReward"></div></div>
+            <div id="qRes" hidden></div>
+            <div id="qNext"></div>
+          </section>
+        </div>
+        <div class="scan"></div>
+      </div>
+      <div class="chin"><i class="led"></i><span>SAYNSO TERMİNAL</span></div>
+    </div>
+  </div>
+
+  <div id="start" class="ov">
+    <button id="musicBtn" type="button" aria-label="Müziği aç/kapat">♪ MÜZİK: AÇIK</button>
+    <div class="inner">
+      <h1 class="sr">SAYNSO</h1>
+      <img class="poster" src="assets/saynso_poster.jpg" alt="SAYNSO: robot karakter ve oyun başlığı">
+      <div class="side">
+        <div class="tag tagc" style="width:100%;max-width:420px">BÖLÜM SEÇ</div>
+        <div id="chapters"></div>
+        <button class="btn" id="play" type="button">Play</button>
+        <div class="keys"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> veya oklar: yürü</span><span><kbd>E</kbd> bilgisayarı kullan</span></div>
+      </div>
+    </div>
+    <div class="scan"></div>
+  </div>
+
+  <div id="end" class="ov" hidden>
+    <div class="inner">
+      <div class="glitch slit big2" data-text="TEBRİKLER">TEBRİKLER</div>
+      <h1 class="glitch slit title" data-text="SAYNSO" style="margin:0">SAYNSO</h1>
+      <div id="sum"></div>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center">
+        <button class="btn ok" id="again" type="button">Yeniden oyna</button>
+        <button class="btn" id="toMenu" type="button">Bölüm seç</button>
+      </div>
+    </div>
+    <div class="scan"></div>
+  </div>
+
+  <div id="msg" class="ov" hidden>
+    <div class="box">
+      <div class="env" aria-hidden="true">✉</div>
+      <div class="tag tagc" style="width:100%">GİZEMLİ MESAJ</div>
+      <div id="msgSub"></div>
+      <div id="msgBody" class="rt"></div>
+      <button class="btn" id="msgOk" type="button">Tamam</button>
+    </div>
+    <div class="scan"></div>
+  </div>
+
+  <div id="fade"></div>
+  <div id="nogl" class="ov" hidden><div class="inner"><h2 class="glitch" data-text="WEBGL GEREKLİ">WEBGL GEREKLİ</h2><p class="sub">Bu oyun 3D grafik kullanıyor. Tarayıcında WebGL açık olmalı.</p></div></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script>const QDATA = {"chapters": [{"id": "kati_basinci", "order": 1, "title": "KATI BASINCI", "subtitle": "Pascal'dan Newton'a 6 laboratuvar, 6 görev", "introTitle": "GİZEMLİ MESAJ", "intro": "SEVGİLİ SAYNSO,\n\nBU OYUNU BİTİRİNCE KATI BASINCI KONUSUNDA UZMAN OLACAKSIN! BİLİM ÜSSÜNDE FARKLI ODALARA GİRİP SAKLI GÖREVLERİ BUL VE KATI BASINCI KONUSUNDA KENDİNİ DENE. EKSİKLERİNİ TAMAMLA VE KENDİNİ GELİŞTİR. EN SONUNDA SANA VERİLEN DEĞERLENDİRMEYİ DİKKATE AL VE SEN DE UZMAN OL", "pointsRed": 5, "pointsYellow": 3, "rooms": [{"taskNo": 1, "lab": "PASCAL LABORATUVARI", "target": "Elektronik terazi", "mission": "ELEKTRONİK TERAZİ BUL VE GÖREVİNİ TAMAMLA!", "goal": "Yatay zeminde duran bir kişinin zemine uyguladığı basınç kuvvetinin ağırlığına eşit olduğunu ve temas alanına bağlı olmadığını açıklar.", "fullTitle": "GÖREV TAMAMLANDI!", "smallTitle": "KÜÇÜK EKSİKLER TAMAMLANARAK GÖREV TAMAMLANDI!", "yellowTitle": "YANLIŞLAR GİDERİLEREK GÖREV TAMAMLANDI AMA BİR SONRAKİ GÖREVDE DAHA DİKKATLİ OL!", "skullTitle": "BASINÇ KUVVETİNİN KATI BASINCINA ETKİSİNİ ANLAMAMIŞSIN", "skullDetail": "DAHA DİKKATLİ OL", "question": {"id": 1, "image": "SoruGorselleri/soru_1", "stem": ["Zeynep elbisesine hangi ayakkabının daha çok yakıştığını görmek için iki ayakkabı deniyor. I. durumda spor ayakkabılarını giyiyor. İki ayakkabının yere temas eden toplam alanı 2A’dır. II. durumda topuklu ayakkabılarını giyiyor. İki ayakkabının yere temas eden toplam alanı A’dır. Zeynep her iki durumda da yatay zeminde iki ayağı üzerinde hareketsiz durmaktadır.", "Zeynep’in zemine uyguladığı basınç kuvveti ile ilgili aşağıdakilerden hangisi doğrudur?"], "options": [{"key": "A", "text": "Spor ayakkabıyla basınç kuvveti daha büyüktür.", "correct": false, "feedback": "Spor ayakkabının temas alanı gerçekten daha büyük. Ama basınç kuvveti temas alanına bağlı mıdır? Zeynep’in zemine uyguladığı basınç kuvvetinin neye eşit olduğunu düşünelim.", "next": "1.1"}, {"key": "B", "text": "Topuklu ayakkabıyla basınç kuvveti daha büyüktür.", "correct": false, "feedback": "Topuklu ayakkabıyla zemine daha çok bastırıldığını düşünmüş olabilirsin. Basınç kuvveti ile basınç aynı büyüklük müdür? Önce basınç kuvvetinin neye eşit olduğunu düşünelim.", "next": "1.1"}, {"key": "C", "text": "İki durumda basınç kuvveti aynıdır.", "correct": true, "feedback": "Doğru. İki durumda basınç kuvveti aynıdır. Peki bunun nedeni nedir?", "next": "1.2"}], "intermediate": [{"id": "1.1", "cameFrom": "1A ve 1B dallarından gelinir.", "stem": ["Yatay zeminde hareketsiz duran Zeynep’in zemine uyguladığı basınç kuvveti neye eşittir?"], "options": [{"key": "a", "text": "Zeynep’in ağırlığına", "correct": true, "feedback": "Evet. Yatay zeminde hareketsiz duran ve başka bir yerden destek almayan bir kişinin basınç kuvveti ağırlığına eşittir. Ayakkabı değişince ağırlık değişmez. Bu nedenle basınç kuvveti iki durumda da aynıdır.", "next": "END"}, {"key": "b", "text": "Ayakkabıların temas alanına", "correct": false, "feedback": "Ayakkabı değişince Zeynep’in zemine uyguladığı kuvvet değişir mi? Basınç kuvveti yüzeye dik etki eden kuvvettir ve Zeynep için ağırlığına eşittir. Ağırlık değişmediği için basınç kuvveti iki durumda aynıdır.", "next": "END"}, {"key": "c", "text": "Zeynep’in ağırlığının temas alanına bölümüne", "correct": false, "feedback": "Bu seçenek basınç kuvvetinden farklı bir büyüklüğü tanımlıyor. Basınç kuvveti yüzeye dik etki eden kuvvettir ve Zeynep için ağırlığına eşittir. Ağırlık değişmediği için basınç kuvveti iki durumda aynıdır.", "next": "END"}]}, {"id": "1.2", "cameFrom": "1C dallarından gelinir.", "stem": ["İki durumda basınç kuvvetinin aynı olmasının nedeni hangisidir?"], "options": [{"key": "a", "text": "Basınç kuvveti Zeynep’in ağırlığına eşittir ve ağırlık değişmez.", "correct": true, "feedback": "Gerekçen de doğru. Basınç kuvveti Zeynep’in ağırlığına eşittir ve giyilen ayakkabıya göre değişmez.", "next": "END"}, {"key": "b", "text": "İki durumda zemine uygulanan basınç aynıdır.", "correct": false, "feedback": "Yanıtın doğruydu ama bu gerekçe basınç kuvvetini değil, başka bir büyüklüğü ele alıyor. Basınç kuvveti Zeynep’in ağırlığına eşittir ve giyilen ayakkabıya göre değişmez.", "next": "END"}, {"key": "c", "text": "İki ayakkabının temas alanları birbirine yakındır.", "correct": false, "feedback": "Spor ayakkabının temas alanı topuklu ayakkabınınkinin iki katıdır. Yani alanlar yakın değildir. Basınç kuvveti alana bağlı değildir ve Zeynep’in ağırlığına eşittir.", "next": "END"}]}]}}, {"taskNo": 2, "lab": "TESLA FİZİK LABORATUVARI", "target": "Eşit kollu terazi", "mission": "EŞİT KOLLU TERAZİYİ BUL VE GÖREVİNİ TAMAMLA!", "goal": "Basınç kuvveti sabitken temas alanının basınca etkisini açıklar.", "fullTitle": "GÖREV TAMAMLANDI!", "smallTitle": "KÜÇÜK EKSİKLER TAMAMLANARAK GÖREV TAMAMLANDI!", "yellowTitle": "YANLIŞLAR GİDERİLEREK GÖREV TAMAMLANDI AMA BİR SONRAKİ GÖREVDE DAHA DİKKATLİ OL!", "skullTitle": "BASINÇ KUVVETİNİN KATI BASINCINA ETKİSİNİ ANLAMAMIŞSIN", "skullDetail": "DAHA DİKKATLİ OL", "question": {"id": 2, "image": "SoruGorselleri/soru_2", "stem": ["Zeynep’in ağırlığı G’dir. Zeynep spor ayakkabılarını giydiğinde iki ayakkabının yere temas eden toplam alanı 2A’dır. Topuklu ayakkabılarını giydiğinde ise toplam temas alanı A’dır. Zeynep her iki durumda da yatay zeminde iki ayağı üzerinde hareketsiz durmaktadır.", "Zeynep’in zemine uyguladığı basınç ile ilgili aşağıdakilerden hangisi doğrudur?"], "options": [{"key": "A", "text": "İki durumda basınç aynıdır.", "correct": false, "feedback": "Zeynep’in ağırlığı iki durumda aynı olduğu için basıncın da aynı olduğunu düşünmüş olabilirsin. Peki basınç yalnızca ağırlığa mı bağlıdır?", "next": "2.1"}, {"key": "B", "text": "Spor ayakkabıyla basınç daha büyüktür.", "correct": false, "feedback": "Temas alanı büyüdükçe basıncın arttığını düşünmüş olabilirsin. Aynı kuvvet daha geniş bir alana yayılırsa ne olur?", "next": "2.2"}, {"key": "C", "text": "Topuklu ayakkabıyla basınç daha büyüktür.", "correct": true, "feedback": "Doğru. Peki topuklu ayakkabıyla basıncın daha büyük olmasının nedeni nedir?", "next": "2.3"}], "intermediate": [{"id": "2.1", "cameFrom": "2A dallarından gelinir.", "stem": ["Zeynep’in ağırlığı iki durumda aynıdır. Buna göre iki durumda farklı olan büyüklük hangisidir?"], "options": [{"key": "a", "text": "Zeynep’in zemine uyguladığı basınç kuvveti", "correct": false, "feedback": "Basınç kuvveti, Zeynep’in ağırlığına eşittir ve iki durumda aynıdır. Farklı olan ayakkabıların temas alanıdır. Aynı ağırlık spor ayakkabıyla 2A, topuklu ayakkabıyla A alanına etki ediyor. Bu nedenle iki durumda basınç farklıdır.", "next": "2.4"}, {"key": "b", "text": "Ayakkabıların yere temas eden alanı", "correct": true, "feedback": "Evet. Ağırlık aynı ama temas alanları farklı. Aynı ağırlık farklı alanlara etki ettiği için iki durumda basınç da farklıdır.", "next": "2.4"}, {"key": "c", "text": "İki durumda hiçbir büyüklük farklı değildir.", "correct": false, "feedback": "Ağırlık aynıdır ama temas alanları farklıdır. Spor ayakkabıyla alan 2A, topuklu ayakkabıyla A’dır. Aynı ağırlık farklı alanlara etki ettiği için iki durumda basınç farklıdır.", "next": "2.4"}]}, {"id": "2.2", "cameFrom": "2B dallarından gelinir.", "stem": ["Spor ayakkabıyla Zeynep’in ağırlığı topuklu ayakkabıdakinin iki katı genişlikte bir alana yayılır. Bu durumda spor ayakkabıyla oluşan basınç, topuklu ayakkabıyla oluşan basınca göre nasıldır?"], "options": [{"key": "a", "text": "Daha büyüktür.", "correct": false, "feedback": "Spor ayakkabıyla aynı ağırlık iki kat geniş bir alana yayılıyor. Bu yüzden her birim alana düşen kuvvet daha azdır. Spor ayakkabıyla basınç daha küçüktür.", "next": "2.4"}, {"key": "b", "text": "Daha küçüktür.", "correct": true, "feedback": "Evet. Spor ayakkabıyla aynı ağırlık daha geniş bir alana yayıldığı için basınç daha küçüktür.", "next": "2.4"}, {"key": "c", "text": "Aynıdır", "correct": false, "feedback": "Ağırlık iki durumda aynı olsa da temas alanları farklıdır. Spor ayakkabıyla ağırlık daha geniş bir alana yayıldığı için her birim alana düşen kuvvet daha azdır. Bu nedenle spor ayakkabıyla basınç daha küçüktür.", "next": "2.4"}]}, {"id": "2.3", "cameFrom": "2C dallarından gelinir.", "stem": ["Topuklu ayakkabıyla basıncın daha büyük olmasının nedeni hangisidir?"], "options": [{"key": "a", "text": "Basınç kuvveti artmıştır.", "correct": false, "feedback": "Basınç kuvveti Zeynep’in ağırlığına eşittir ve iki durumda aynıdır. Değişen temas alanıdır. Topuklu ayakkabıda alan daha küçük olduğu için basınç daha büyüktür.", "next": "2.4"}, {"key": "b", "text": "Temas alanı azalmıştır.", "correct": true, "feedback": "Gerekçen de doğru. Basınç kuvveti aynı kalırken temas alanı küçüldüğü için basınç artmıştır.", "next": "2.4"}, {"key": "c", "text": "Zeynep’in ağırlığı artmıştır.", "correct": false, "feedback": "Ayakkabı değiştirmek ağırlığı değiştirmez. Değişen temas alanıdır. Alan küçüldüğü için basınç artmıştır.", "next": "2.4"}]}, {"id": "2.4", "cameFrom": "2.1, 2.2 ve 2.3 dallarından gelinir.", "stem": ["Zeynep’in ağırlığı G’dir. Temas alanı spor ayakkabılarla 2A, topuklu ayakkabılarla A’dır. Hangi seçenek iki durumdaki basınçları doğru gösterir?"], "options": [{"key": "a", "text": "Spor ayakkabıyla G×2A, topuklu ayakkabıyla G×A", "correct": false, "feedback": "Bu seçenekte ağırlık alanla çarpılmış. Basınç, basınç kuvvetinin temas alanına bölünmesiyle bulunur (P = F/A). Spor ayakkabıyla basınç G/2A, topuklu ayakkabıyla G/A olur. Topuklu ayakkabıyla basınç iki kat büyüktür.", "next": "END"}, {"key": "b", "text": "Spor ayakkabıyla G/2A, topuklu ayakkabıyla G/A", "correct": true, "feedback": "Doğru. Spor ayakkabıyla basınç G/2A, topuklu ayakkabıyla G/A olur. Topuklu ayakkabının temas alanı spor ayakkabınınkinin yarısı olduğu için basıncı iki kat büyüktür.", "next": "END"}, {"key": "c", "text": "Spor ayakkabıyla G/A, topuklu ayakkabıyla G/2A", "correct": false, "feedback": "Bölme işlemi doğru ama alanlar yer değiştirmiş. Spor ayakkabının temas alanı 2A olduğu için basınç G/2A olur. Topuklu ayakkabının temas alanı A olduğu için basınç G/A olur. Topuklu ayakkabıyla basınç iki kat büyüktür.", "next": "END"}]}]}}, {"taskNo": 3, "lab": "EINSTEIN FİZİK LABORATUVARI", "target": "Kronometre", "mission": "KRONOMETREYİ BUL VE GÖREVİNİ TAMAMLA!", "goal": "Temas alanı sabitken basınç kuvvetinin basınca etkisini açıklar.", "fullTitle": "GÖREV TAMAMLANDI!", "smallTitle": "KÜÇÜK EKSİKLER TAMAMLANARAK GÖREV TAMAMLANDI!", "yellowTitle": "YANLIŞLAR GİDERİLEREK GÖREV TAMAMLANDI AMA BİR SONRAKİ GÖREVDE DAHA DİKKATLİ OL!", "skullTitle": "BASINÇ KUVVETİNİN KATI BASINCINA ETKİSİNİ ANLAMAMIŞSIN", "skullDetail": "DAHA DİKKATLİ OL", "question": {"id": 3, "image": "SoruGorselleri/soru_3", "stem": ["Zeynep spor ayakkabılarıyla yatay zeminde iki ayağı üzerinde hareketsiz durmaktadır. Daha sonra omzuna bir çanta takıyor. Zeynep’in duruşu ve ayakkabılarının yere temas eden alanı değişmiyor.", "Zeynep’in zemine uyguladığı basınç nasıl değişir?"], "options": [{"key": "A", "text": "Çantanın ağırlığı omuza etki ettiği için zemine uygulanan basınç değişmez.", "correct": false, "feedback": "Çanta omuzda taşınıyor. Peki çantanın ağırlığı omuzda mı kalır, yoksa Zeynep’in bedeni üzerinden zemine mi aktarılır?", "next": "3.1"}, {"key": "B", "text": "Zeynep ve çantanın toplam ağırlığı zemine aktarıldığı için basınç artar.", "correct": true, "feedback": "Doğru. Peki çanta omuzda olduğu hâlde ağırlığı neden zemine etki eder?", "next": "3.2"}, {"key": "C", "text": "Temas alanı değişmediği için basınç değişmez.", "correct": false, "feedback": "Temas alanının değişmediği doğru. Ama basınç yalnızca temas alanına mı bağlıdır?", "next": "3.3"}], "intermediate": [{"id": "3.1", "cameFrom": "3A dallarından gelinir.", "stem": ["Zeynep çantayı taktığında zemine uyguladığı basınç kuvveti neye eşit olur?"], "options": [{"key": "a", "text": "Yalnızca Zeynep’in ağırlığına", "correct": false, "feedback": "Çantayı Zeynep taşıyor ve Zeynep yalnızca ayaklarıyla zemine dayanıyor. Bu nedenle çantanın ağırlığı da zemine aktarılır. Basınç kuvveti Zeynep ve çantanın toplam ağırlığına eşit olur. Temas alanı değişmediği için basınç artar.", "next": "END"}, {"key": "b", "text": "Zeynep ve çantanın toplam ağırlığına", "correct": true, "feedback": "Evet. Basınç kuvveti Zeynep ve çantanın toplam ağırlığına eşit olur. Temas alanı değişmediği için kuvvetin artması basıncı artırır.", "next": "END"}, {"key": "c", "text": "Yalnızca çantanın ağırlığına", "correct": false, "feedback": "Zeynep’in ağırlığı da zemine etki etmeye devam eder. Basınç kuvveti Zeynep ve çantanın toplam ağırlığına eşittir. Temas alanı değişmediği için basınç artar.", "next": "END"}]}, {"id": "3.2", "cameFrom": "3B dallarından gelinir.", "stem": ["Çanta omuzda olduğu hâlde ağırlığının zemine aktarılmasının nedeni hangisidir?"], "options": [{"key": "a", "text": "Zeynep yalnızca ayaklarıyla zemine dayanır. Bu nedenle çantanın ağırlığı da ayaklardan zemine aktarılır.", "correct": true, "feedback": "Gerekçen de doğru. Çanta Zeynep’e, Zeynep de zemine dayanır. Toplam ağırlık ayaklardan zemine aktarılır.", "next": "END"}, {"key": "b", "text": "Çanta Zeynep’in hacmini artırır.", "correct": false, "feedback": "Hacim basıncı belirlemez. Önemli olan zemine aktarılan toplam ağırlıktır. Zeynep yalnızca ayaklarıyla zemine dayandığı için çantanın ağırlığı da ayaklardan zemine aktarılır.", "next": "END"}, {"key": "c", "text": "Çanta zemine doğrudan dokunur.", "correct": false, "feedback": "Çanta zemine dokunmuyor. Çantanın ağırlığı Zeynep’in bedeni üzerinden ayaklara, oradan da zemine aktarılır. Bu nedenle basınç kuvveti ve basınç artar.", "next": "END"}]}, {"id": "3.3", "cameFrom": "3C dallarından gelinir.", "stem": ["Temas alanı aynı kalırken basınç kuvveti artarsa basınç nasıl değişir?"], "options": [{"key": "a", "text": "Artar", "correct": true, "feedback": "Evet. Temas alanı sabitken basınç kuvveti artarsa basınç da artar. Çanta takılınca zemine aktarılan toplam ağırlık arttığı için basınç artar.", "next": "END"}, {"key": "b", "text": "Azalır", "correct": false, "feedback": "Kuvvet artarken alan aynı kalırsa birim alana düşen kuvvet artar. Bu nedenle basınç azalmaz, artar. Çanta takılınca basınç kuvveti arttığı için basınç artar.", "next": "END"}, {"key": "c", "text": "Değişmez", "correct": false, "feedback": "Basınç hem temas alanına hem de basınç kuvvetine bağlıdır. Alan değişmese de basınç kuvveti artmıştır. Bu nedenle basınç artar.", "next": "END"}]}]}}, {"taskNo": 4, "lab": "FARADAY FİZİK LABORATUVARI", "target": "Kum havuzu", "mission": "KUM HAVUZUNU BUL VE GÖREVİNİ TAMAMLA!", "goal": "Ağırlıkları eşit cisimlerin zemine uyguladığı basınçları temas alanlarına göre karşılaştırır.", "fullTitle": "GÖREV TAMAMLANDI!", "smallTitle": "KÜÇÜK EKSİKLER TAMAMLANARAK GÖREV TAMAMLANDI!", "yellowTitle": "YANLIŞLAR GİDERİLEREK GÖREV TAMAMLANDI AMA BİR SONRAKİ GÖREVDE DAHA DİKKATLİ OL!", "skullTitle": "BASINÇ KUVVETİNİN KATI BASINCINA ETKİSİNİ ANLAMAMIŞSIN", "skullDetail": "DAHA DİKKATLİ OL", "question": {"id": 4, "image": "SoruGorselleri/soru_4", "stem": ["Her birinin ağırlığı G olan özdeş kırmızı, mavi ve sarı tahta bloklar şekildeki gibi zeminde durmaktadır. Blokların zemine temas eden alanları sırasıyla 2A, A ve 4A’dır.", "Zemine en büyük basıncı hangi blok uygular?"], "options": [{"key": "A", "text": "Kırmızı blok", "correct": false, "feedback": "Kırmızı bloğun temas alanı 2A. Mavi bloğun temas alanı bundan daha küçük. Ağırlıklar eşitken alan küçüldükçe basınç nasıl değişir?", "next": "4.1"}, {"key": "B", "text": "Mavi blok", "correct": true, "feedback": "Doğru. Mavi blok zemine en küçük yüzeyiyle temas ediyor. Peki diğer iki bloğun basıncı nasıl sıralanır?", "next": "4.3"}, {"key": "C", "text": "Sarı blok", "correct": false, "feedback": "Sarı blok zemine en geniş yüzeyiyle temas ediyor. Geniş bir alan daha büyük bir basınç mı oluşturur?", "next": "4.1"}, {"key": "D", "text": "Üç bloğun basıncı eşittir.", "correct": false, "feedback": "Blokların ağırlıkları gerçekten eşit. Ama basınç yalnızca ağırlığa mı bağlıdır?", "next": "4.2"}], "intermediate": [{"id": "4.1", "cameFrom": "4A ve 4C dallarından gelinir.", "stem": ["Ağırlıkları eşit cisimlerde temas alanı küçüldükçe basınç nasıl değişir?"], "options": [{"key": "a", "text": "Artar", "correct": true, "feedback": "Evet. Ağırlıklar eşitken temas alanı küçüldükçe basınç artar.", "next": "4.3"}, {"key": "b", "text": "Azalır", "correct": false, "feedback": "Aynı kuvvet daha küçük bir alana etki edince birim alana düşen kuvvet artar. Bu nedenle alan küçüldükçe basınç artar.", "next": "4.3"}, {"key": "c", "text": "Değişmez", "correct": false, "feedback": "Temas alanı basıncı etkiler. Ağırlıklar eşitken alan küçüldükçe basınç artar.", "next": "4.3"}]}, {"id": "4.2", "cameFrom": "4D dallarından gelinir.", "stem": ["Bu bloklarda basıncın farklı olmasının nedeni hangi büyüklüğün farklı olmasıdır?"], "options": [{"key": "a", "text": "Ağırlık", "correct": false, "feedback": "Blokların ağırlıkları eşit olduğu için basınç farkını ağırlık açıklayamaz. Farklı olan temas alanlarıdır.", "next": "4.3"}, {"key": "b", "text": "Temas alanı", "correct": true, "feedback": "Evet. Ağırlıklar eşit, temas alanları farklı. Basınç farkı temas alanlarından kaynaklanır.", "next": "4.3"}, {"key": "c", "text": "Hacim", "correct": false, "feedback": "Bloklar özdeş olduğu için hacimleri de eşittir. Basınç farkı temas alanlarından kaynaklanır.", "next": "4.3"}]}, {"id": "4.3", "cameFrom": "4B, 4.1 ve 4.2 dallarından gelinir.", "stem": ["Blokların basınçlarını büyükten küçüğe hangisi doğru sıralar?"], "options": [{"key": "a", "text": "Mavi > Kırmızı > Sarı", "correct": true, "feedback": "Doğru. Mavi bloğun basıncı G/A, kırmızı bloğun G/2A, sarı bloğun G/4A olur. Alan küçüldükçe basınç artar.", "next": "END"}, {"key": "b", "text": "Sarı > Kırmızı > Mavi", "correct": false, "feedback": "Bu sıralama alan büyüdükçe basıncın arttığını varsayıyor. Durum bunun tersidir. Mavi G/A, kırmızı G/2A, sarı G/4A olduğu için doğru sıralama Mavi > Kırmızı > Sarı olur.", "next": "END"}, {"key": "c", "text": "Kırmızı > Mavi > Sarı", "correct": false, "feedback": "Sarı bloğun en küçük basıncı uyguladığını doğru buldun. Ancak mavi bloğun alanı kırmızınınkinden küçüktür. Mavi G/A, kırmızı G/2A olduğu için mavinin basıncı daha büyüktür. Doğru sıralama Mavi > Kırmızı > Sarı olur.", "next": "END"}, {"key": "d", "text": "Mavi = Kırmızı = Sarı", "correct": false, "feedback": "Ağırlıklar eşit olsa da temas alanları farklıdır. Mavi G/A, kırmızı G/2A, sarı G/4A olur. Doğru sıralama Mavi > Kırmızı > Sarı olur.", "next": "END"}]}]}}, {"taskNo": 5, "lab": "GALİLEO FİZİK LABORATUVARI", "target": "Cetvel", "mission": "CETVEL BUL VE GÖREVİNİ TAMAMLA!", "goal": "Ağırlığın ve temas alanının birlikte değiştiği durumlarda basınçları hesaplayarak karşılaştırır.", "fullTitle": "GÖREV TAMAMLANDI!", "smallTitle": "KÜÇÜK EKSİKLER TAMAMLANARAK GÖREV TAMAMLANDI!", "yellowTitle": "YANLIŞLAR GİDERİLEREK GÖREV TAMAMLANDI AMA BİR SONRAKİ GÖREVDE DAHA DİKKATLİ OL!", "skullTitle": "BASINÇ KUVVETİNİN KATI BASINCINA ETKİSİNİ ANLAMAMIŞSIN", "skullDetail": "DAHA DİKKATLİ OL", "question": {"id": 5, "image": "SoruGorselleri/soru_5", "stem": ["Her birinin ağırlığı G ve bir yüzünün alanı A olan özdeş küpler tek sıra hâlinde dizilerek K, L, M ve N şekilleri oluşturulmuştur.", "Hangi şekil zemine en küçük basıncı uygular?"], "options": [{"key": "A", "text": "K", "correct": false, "feedback": "K şeklinde dört küp var ve zemine iki küp değiyor. Basıncı bulmak için hangi iki büyüklüğe bakmalısın?", "next": "5.1"}, {"key": "B", "text": "L", "correct": false, "feedback": "L şeklinde üç küp tek bir yüzün üzerinde duruyor. Bu durumda büyük bir ağırlık küçük bir alana etki eder. Soru en büyük değil, en küçük basıncı soruyor.", "next": "5.1"}, {"key": "C", "text": "M", "correct": false, "feedback": "M şeklinin temas alanı en büyük olanıdır. Ama M şeklinin ağırlığı da büyüktür. Yalnızca alana bakmak yeterli mi?", "next": "5.1"}, {"key": "D", "text": "N", "correct": true, "feedback": "Doğru. Peki basınçları karşılaştırırken hangi büyüklükleri kullandın?", "next": "5.1"}], "intermediate": [{"id": "5.1", "cameFrom": "5A, 5B, 5C ve 5D dallarından gelinir.", "stem": ["Bir şeklin zemine uyguladığı basıncı bulmak için hangi büyüklükler gerekir?"], "options": [{"key": "a", "text": "Şeklin hacmi", "correct": false, "feedback": "Hacim basıncı belirlemez. Basınç, ağırlığın temas alanına bölünmesiyle bulunur.", "next": "5.2"}, {"key": "b", "text": "Yalnızca temas alanı", "correct": false, "feedback": "Temas alanı önemlidir ama ağırlık da gerekir. Basınç, ağırlığın temas alanına bölünmesiyle bulunur.", "next": "5.2"}, {"key": "c", "text": "Yalnızca ağırlık", "correct": false, "feedback": "Ağırlık önemlidir ama temas alanı da gerekir. Basınç, ağırlığın temas alanına bölünmesiyle bulunur.", "next": "5.2"}, {"key": "d", "text": "Ağırlık ve temas alanı", "correct": true, "feedback": "Evet. Basınç, ağırlığın temas alanına bölünmesiyle bulunur.", "next": "5.2"}]}, {"id": "5.2", "cameFrom": "5.1 dallarından gelinir.", "stem": ["Hangi seçenek şekillerin zemine uyguladığı basınçları doğru gösterir?"], "options": [{"key": "a", "text": "PK = 4G/4A, PL = 3G/3A, PM = 4G/4A, PN = 2G/2A", "correct": false, "feedback": "Bu seçenekte her şeklin alanı küp sayısı kadar alınmış. Oysa temas alanı yalnızca zemine değen yüzlerin alanıdır. Zemine K şeklinde 2, L şeklinde 1, M şeklinde 3, N şeklinde 2 yüz değer. Basınçlar K için 2G/A, L için 3G/A, M için yaklaşık 1,33G/A ve N için G/A olur. En küçük basıncı N şekli uygular.", "next": "END"}, {"key": "b", "text": "PK = 4G×2A, PL = 3G×A, PM = 4G×3A, PN = 2G×2A", "correct": false, "feedback": "Bu seçenekte ağırlık alanla çarpılmış. Basınç, ağırlığın temas alanına bölünmesiyle bulunur. Basınçlar K için 2G/A, L için 3G/A, M için yaklaşık 1,33G/A ve N için G/A olur. En küçük basıncı N şekli uygular.", "next": "END"}, {"key": "c", "text": "PK = 4G/2A, PL = 3G/A, PM = 4G/3A, PN = 2G/2A", "correct": true, "feedback": "Doğru. Basınçlar K için 2G/A, L için 3G/A, M için yaklaşık 1,33G/A ve N için G/A olur. M şeklinin temas alanı en büyük olsa da ağırlığı da büyüktür. En küçük basıncı N şekli uygular.", "next": "END"}, {"key": "d", "text": "PK = 4G/2A, PL = 3G/A, PM = 4G/3A, PN = 2G/A", "correct": false, "feedback": "N şeklinde iki küp yan yana durduğu için zemine iki yüz değer. Temas alanı A değil, 2A’dır. N şeklinin basıncı 2G/2A = G/A olur ve bu değer en küçük basınçtır.", "next": "END"}]}]}}, {"taskNo": 6, "lab": "NEWTON FİZİK LABORATUVARI", "target": "Dinamometre", "mission": "DİNAMOMETREYİ BUL VE GÖREVİNİ TAMAMLA!", "goal": "Basınç kuvvetinin her durumda ağırlığa eşit olmadığını ve yüzeye etki eden dik kuvvet olduğunu açıklar.", "fullTitle": "GÖREV TAMAMLANDI!", "smallTitle": "KÜÇÜK EKSİKLER TAMAMLANARAK GÖREV TAMAMLANDI!", "yellowTitle": "YANLIŞLAR GİDERİLEREK GÖREV TAMAMLANDI AMA BİR SONRAKİ GÖREVDE DAHA DİKKATLİ OL!", "skullTitle": "BASINÇ KUVVETİNİN KATI BASINCINA ETKİSİNİ ANLAMAMIŞSIN", "skullDetail": "DAHA DİKKATLİ OL", "question": {"id": 6, "image": "SoruGorselleri/soru_6", "stem": ["Zeynep, ağır bir valizi sapından tutup yukarı doğru çekiyor. Uyguladığı kuvvet valizin ağırlığından küçük olduğu için valiz yerden kalkmıyor. Valizin zemine temas eden alanı değişmiyor. Zeynep valizi çekerken valizin zemine uyguladığı basınç, çekmeden önceki duruma göre nasıl değişir?"], "options": [{"key": "A", "text": "Valizin yere uyguladığı basınç azalır.", "correct": true, "feedback": "Doğru. Basıncın azalmasına neden olan etkileri tekrar düşünelim.", "next": "6.1"}, {"key": "B", "text": "Valizin yere uyguladığı basınç artar.", "correct": false, "feedback": "Zeynep’in uyguladığı kuvvetin basıncı arttırdığını düşünmüş olabilirsin. Valizin yere temas alanı değişmediği için basıncın değişmesinin nedeni olamaz. Peki uygulanan bu kuvvetin basınç kuvvetine etkisi olduğunu düşünüyor musun?", "next": "6.2"}, {"key": "C", "text": "Valizin yere uyguladığı basınç değişmez.", "correct": false, "feedback": "Valizin yere temas alanı ve ağırlığı değişmediği için böyle düşünmüş olabilirsin. Peki Zeynep’in uyguladığı kuvvetin, basınç kuvvetine etkisi olduğunu düşünüyor musun?", "next": "6.2"}], "intermediate": [{"id": "6.1", "cameFrom": "6A dalından gelinir.", "stem": ["Valizin yere uyguladığı basıncın azalmasının nedeni nedir?"], "options": [{"key": "a", "text": "Valizin ağırlığının azalması.", "correct": false, "feedback": "Valizden bir eşya çıkarılmadığı için ağırlığının azaldığını söyleyemeyiz. Valizin ağırlığı ve temas alanı değişmediği için basıncın azalmasının nedeni olamaz. Peki Zeynep’in uyguladığı kuvvetin basınç kuvvetine etkisi olduğunu düşünüyor musun?", "next": "6.2"}, {"key": "b", "text": "Valizin yere uyguladığı basınç kuvvetinin azalması.", "correct": true, "feedback": "Doğru. Peki basınç kuvvetinin azalmasının nedenini düşünelim.", "next": "6.3"}, {"key": "c", "text": "Valizin yere temas alanının azalması.", "correct": false, "feedback": "Valizin yerden kalkmadığına dikkat etmemişsin. Valizin temas alanı değişmediğine göre basıncın azalmasının nedeni olamaz. Peki Zeynep’in uyguladığı kuvvetin basınç kuvvetine etkisi olduğunu düşünüyor musun?", "next": "6.2"}]}, {"id": "6.2", "cameFrom": "6B, 6C, 6.1a ve 6.1c dallarından gelinir.", "stem": ["Zeynep’in uyguladığı kuvvet, basınç kuvvetini nasıl değiştirir?"], "options": [{"key": "a", "text": "Arttırır.", "correct": false, "feedback": "Zeynep’in uyguladığı her kuvvet basınç kuvvetini artırmaz. Valizi yukarı doğru çektiği için zemine uygulanan basınç kuvveti azalır. Temas alanı değişmediğinden basınç da azalır.", "next": "END"}, {"key": "b", "text": "Azaltır.", "correct": true, "feedback": "Doğru. Zeynep valizi yukarı doğru çektiği için zemine uygulanan basınç kuvveti azalır. Temas alanı değişmediğinden basınç da azalır.", "next": "END"}, {"key": "c", "text": "Değiştirmez.", "correct": false, "feedback": "Zeynep’in uyguladığı kuvvetin tabii ki basınç kuvvetine etkisi olacak. Yukarıya doğru uygulanan kuvvet, basınç kuvvetini azaltır. Valizin temas alanı değişmediği için basınç da azalır.", "next": "END"}]}, {"id": "6.3", "cameFrom": "6.1b dalından gelinir.", "stem": ["Valizin yere uyguladığı basınç kuvvetinin azalmasının nedeni nedir?"], "options": [{"key": "a", "text": "Valiz yerden kalkmaması", "correct": false, "feedback": "Valizin yerden kalkmaması, zemine uyguladığı basınç kuvvetinin değişmediği anlamına gelmez. Zeynep valizi yukarı doğru çektiğinde uyguladığı kuvvet, valizin ağırlığı değişmese de zemine uyguladığı basınç kuvvetini azaltır. Basınç kuvveti azaldığı için basınç da azalır.", "next": "END"}, {"key": "b", "text": "Valizin yere temas alanının azalması", "correct": false, "feedback": "Valizin yerden kalkmaması, temas alanını değiştirmez ve bu nedenle basınç kuvvetini etkilemez. Zeynep valizi yukarı doğru çektiğinde uyguladığı kuvvet, valizin ağırlığı değişmese de zemine uyguladığı basınç kuvvetini azaltır. Basınç kuvveti azaldığı için basınç da azalır.", "next": "END"}, {"key": "c", "text": "Zeynep’in uyguladığı kuvvet.", "correct": true, "feedback": "Doğru. Zeynep’in uyguladığı kuvvet, Zeynep valizi yukarı doğru çektiğinde uyguladığı kuvvet, valizin ağırlığı değişmese de zemine uyguladığı basınç kuvvetini azaltır.", "next": "END"}]}]}}], "intro2": "Görevdeki her sorunun kendine özgü yıldız puanları vardır! Ana soruları ve ana soruyu için pekiştirici (geri bildirim) sorularını doğru cevaplayarak 5 puanlık kırmızı yıldızı, yanlış cevapladığınız sorular için ara (geri bildirim) sorularını doğru cevaplayarak ise 3 puanlık sarı yıldızı kazanabilirsin. Yıldızlarını topla, puanlarını artır ve oyunda ilerlemeye devam et!", "exitMessage": "Görev tamamlandı! Şimdi kapıdan geçip sıradaki laboratuvara ilerle, yeni görevini keşfet ve bilimsel yeteneklerini göstermeye devam et!", "medals": {"altin": {"name": "ALTIN MADALYA", "text": "Tebrikler! Tüm ana görevleri başarıyla tamamladın ve bütün kırmızı yıldızları topladın. Katı basıncı konusunda uzmanlaştın! Bu konudaki başarını korumak için öğrendiklerini pekiştirmeye devam et!"}, "gumus": {"name": "GÜMÜŞ MADALYA", "text": "Tebrikler! Görevleri tamamlayarak gümüş madalyayı kazandın! Ancak bazı konularda eksiklerin olabilir. Sarı yıldızlarla işaretlenen geri bildirimlerini incele, dikkatinden kaçan noktaları gözden geçir ve bilgilerini güçlendir!"}, "bronz": {"name": "BRONZ MADALYA", "text": "Tebrikler! Bronz madalyayı kazandın! Şimdi katı basıncı konusundaki bilgilerini geliştirme zamanı. Geri bildirimlerini dikkatlice incele, anlamakta zorlandığın konuları tekrar et ve yeni denemelerde daha fazla kırmızı yıldız kazanmak için kendini geliştir!"}, "yok": {"name": "MADALYA YOK", "text": "Henüz madalya kazanamadın ama macera burada bitmiyor! Katı basıncı konusunda öğrenmen gerekenler var. Geri bildirimlerini dikkatlice incele, eksiklerini fark et ve konuyu tekrar gözden geçir. Unutma, her yeni deneme seni başarıya bir adım daha yaklaştırır! Yıldızlarını topla, madalyanı kazanmak için yeniden dene!"}}}]};</script>
+<script>
+(() => {
+'use strict';
+// showFeedback: Word belgesindeki geri bildirim metinleri cevaptan sonra gösterilir ("GERİ BİLDİRİM" başlığı yoktur).
+// markAnswers: seçilen seçenek doğruysa yeşil, yanlışsa turuncu boyanır.
+// comingSoon: bölüm seçiminde "yakında" kartı gösterir.
+const CONFIG = { showFeedback: true, markAnswers: true, comingSoon: true };
+const CHAPTERS = QDATA.chapters;
+let CH = CHAPTERS[0], META = CH.rooms, Q = META.map(r=>r.question), PR = CH.pointsRed, PY = CH.pointsYellow;
+const SKULL_SRC = 'data:image/png;base64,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';
+const $ = s => document.querySelector(s);
+const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
+const lerp = (a,b,t) => a+(b-a)*t;
+const W = 22, D = 14, WH = 3.4, DW = 2.8;
+
+/* ---------- room layouts ---------- */
+// props: [type, x, z, rotDeg, opts]  rot 90 faces +x (west wall), 270 faces -x (east wall)
+const ROOMS = [
+ { doorX: 6, term:[-4,-4.3], props:[
+    ['shelf',-8.2,-6.45,0,{len:4}],['shelf',-1.2,-6.45,0,{len:3}],['bench',-9.6,0.6,90,{len:7}],
+    ['barrel',8.6,2.4,0,{c:0xd9a62a}],['barrel',9.5,3.2,0,{c:0x2b6fd6}],['barrel',8.5,3.6,0,{c:0xd9a62a}],
+    ['crates',9.3,-3.2,0,{}],['scale',-5.6,2.8,0,{}],['blocks',1,0.6,0,{}],['tank',-9.7,5.2,0,{}] ],
+   deco:[['board','N',-5.2,2.3],['screen','N',2.4,2.1],['sign','N',-0.2,1.7,'dikkat'],['vent','N',9.2,2.5],['window','W',-3.5,2.1],['pipe','N',-10.6,-1.2,2.95]] },
+ { doorX:-6, term:[4.5,-4.3], props:[
+    ['rack',10.2,-4.4,270,{}],['rack',10.2,-3.3,270,{}],['rack',10.2,-2.2,270,{}],['rack',10.2,-1.1,270,{}],
+    ['shelf',-9.6,-6.45,0,{len:2.4}],['bench',-2.5,1.6,0,{len:5.4}],['press',7.2,2.4,0,{}],
+    ['barrel',-9.7,4.6,0,{c:0xc43c3c}],['barrel',-9.7,5.8,0,{c:0xc43c3c}],['crates',-9.4,-1.5,0,{}],['scale',1.6,4.5,0,{}] ],
+   deco:[['screen','N',-1.5,2.1],['board','N',8.2,2.3],['sign','N',2,1.8,'gozluk'],['window','W',0.5,2.1],['vent','E',2.5,2.6],['pipe','N',-10.6,-8.5,2.95]] },
+ { doorX: 0.5, term:[-6.5,-4.3], props:[
+    ['tank',-9.7,-5.6,0,{}],['tank',-9.7,-3.6,0,{}],['tank',-9.7,-1.6,0,{}],['bench',9.7,0.2,270,{len:7.5}],
+    ['shelf',6.4,-6.45,0,{len:3.5}],['crates',-9.3,3.1,0,{}],['crates',-9.3,5.0,0,{}],['blocks',-3,1.2,0,{}],['scale',3.4,3.4,0,{}],['micro',9.7,-2.3,270,{}] ],
+   deco:[['board','N',-3,2.3],['sign','N',4,1.7,'kimyasal'],['screen','N',-9,2.1],['window','E',-3.5,2.1],['vent','W',3.5,2.6],['pipe','N',3,10.6,2.95]] },
+ { doorX: 8.2, term:[-7.4,-4.3], props:[
+    ['bench',0,0.2,0,{len:6.4}],['shelf',-1.2,-6.45,0,{len:4}],['shelf',3.8,-6.45,0,{len:3}],['press',-8.4,2.6,0,{}],['scale',4.6,3.6,0,{}],
+    ['barrel',9.5,3.4,0,{c:0x2b6fd6}],['barrel',9.5,4.5,0,{c:0xd9a62a}],['crates',9.4,-0.8,0,{}],['rack',-10.2,-1.0,90,{}],['rack',-10.2,0.1,90,{}] ],
+   deco:[['screen','N',-4.2,2.1],['sign','N',1.2,1.7,'dikkat'],['board','E',-1.5,2.3],['window','W',3,2.1],['vent','N',-9.4,2.5],['pipe','N',-10.6,5.2,2.95]] },
+ { doorX:-8.2, term:[5.2,-4.3], props:[
+    ['rack',10.2,-5.0,270,{}],['rack',10.2,-3.9,270,{}],['rack',10.2,-2.8,270,{}],['bench',2.6,2.0,0,{len:6.2}],['tank',-4,4.4,0,{}],['tank',-6.4,4.6,0,{}],
+    ['shelf',-2.2,-6.45,0,{len:3.6}],['crates',9.4,3.8,0,{}],['barrel',-9.8,2.2,0,{c:0xc43c3c}],['barrel',-9.7,3.3,0,{c:0xd9a62a}],['blocks',-4.8,-0.4,0,{}],['micro',2.6,2.0,0,{}] ],
+   deco:[['board','N',-0.5,2.3],['screen','N',8.6,2.1],['sign','N',-5.2,1.7,'gozluk'],['window','W',2,2.1],['vent','E',3,2.6],['pipe','N',-6.5,10.6,2.95]] },
+ { doorX: 2, term:[-5.2,-4.3], props:[
+    ['press',8.4,-2.4,0,{}],['press',8.6,2.6,0,{}],['tank',-9.7,-5.6,0,{}],['tank',-9.7,-3.5,0,{}],['bench',-9.6,2.6,90,{len:6}],
+    ['shelf',-3.6,-6.45,0,{len:3}],['shelf',6.4,-6.45,0,{len:2.4}],['rack',10.2,-5.4,270,{}],['blocks',-1.5,1.4,0,{}],['scale',2.8,4.0,0,{}],['barrel',-7,5.6,0,{c:0x2b6fd6}],['crates',4.6,0.6,0,{}] ],
+   deco:[['screen','N',-9,2.1],['board','N',-3.4,2.3],['sign','N',6.8,1.7,'kimyasal'],['window','E',-1,2.1],['vent','W',-2,2.6],['pipe','N',-10.6,-6.6,2.95]] }
+];
+
+/* ---------- helpers ---------- */
+function rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function canvasTex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');draw(g,w,h);const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.anisotropy=4;t.userData={c,g};return t}
+const matCache={};
+function mat(color,o={}){const k=color+'|'+JSON.stringify(o);return matCache[k]||(matCache[k]=new THREE.MeshStandardMaterial(Object.assign({color,roughness:.6,metalness:.1},o)))}
+const glass=new THREE.MeshStandardMaterial({color:0x9fd8ff,transparent:true,opacity:.28,roughness:.1,metalness:.1,depthWrite:false});
+function glow(c,i=1.6){return mat(c,{emissive:c,emissiveIntensity:i,roughness:.4})}
+function mk(geo,m,x,y,z,p,shadow=true){const me=new THREE.Mesh(geo,m);me.position.set(x,y,z);me.castShadow=shadow;me.receiveShadow=true;p.add(me);return me}
+const B=(w,h,d,m,x,y,z,p,s)=>mk(new THREE.BoxGeometry(w,h,d),m,x,y,z,p,s);
+const C=(rt,rb,h,m,x,y,z,p,seg=20,s)=>mk(new THREE.CylinderGeometry(rt,rb,h,seg),m,x,y,z,p,s);
+const S=(r,m,x,y,z,p)=>mk(new THREE.SphereGeometry(r,16,12),m,x,y,z,p);
+
+/* ---------- renderer ---------- */
+let renderer;
+try{
+  renderer=new THREE.WebGLRenderer({antialias:true});
+}catch(e){ $('#nogl').hidden=false; $('#start').hidden=true; return; }
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputEncoding=THREE.sRGBEncoding;
+$('#stage').appendChild(renderer.domElement);
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x07111c);
+const camera=new THREE.PerspectiveCamera(45,1,.1,120);
+scene.add(new THREE.HemisphereLight(0xdff0ff,0x34506a,.9));
+const sun=new THREE.DirectionalLight(0xffffff,.95); sun.position.set(-6,18,9); sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048); const sc=sun.shadow.camera; sc.left=-15;sc.right=15;sc.top=12;sc.bottom=-12;sc.near=1;sc.far=45; sun.shadow.bias=-.0004;
+scene.add(sun); scene.add(sun.target);
+
+/* ---------- textures ---------- */
+const floorTex=canvasTex(256,256,(g,w,h)=>{g.fillStyle='#d3dce5';g.fillRect(0,0,w,h);const r=rng(5);for(let i=0;i<900;i++){g.fillStyle=`rgba(${120+r()*60|0},${140+r()*60|0},${160+r()*60|0},.07)`;g.fillRect(r()*w,r()*h,2,2)}
+  g.strokeStyle='#a5b2bf';g.lineWidth=5;g.strokeRect(0,0,w,h);g.strokeStyle='rgba(255,255,255,.7)';g.lineWidth=2;g.strokeRect(6,6,w-12,h-12)});
+floorTex.wrapS=floorTex.wrapT=THREE.RepeatWrapping; floorTex.repeat.set(W/2,D/2);
+const hazTex=canvasTex(256,64,(g,w,h)=>{g.fillStyle='#e8b923';g.fillRect(0,0,w,h);g.fillStyle='#161a20';for(let x=-h;x<w+h;x+=44){g.beginPath();g.moveTo(x,h);g.lineTo(x+22,h);g.lineTo(x+22+h,0);g.lineTo(x+h,0);g.closePath();g.fill()}});
+
+function decalTex(kind,seed){
+  const r=rng(seed*97+kind.length);
+  if(kind==='board') return canvasTex(360,220,(g,w,h)=>{g.fillStyle='#f4f7fa';g.fillRect(0,0,w,h);g.strokeStyle='#8a97a5';g.lineWidth=8;g.strokeRect(4,4,w-8,h-8);
+      const cols=['#1f6fd6','#d63a3a','#1f9d55','#222'];for(let i=0;i<9;i++){g.strokeStyle=cols[i%4];g.lineWidth=3;g.beginPath();const x=20+r()*260,y=24+r()*150;g.moveTo(x,y);g.lineTo(x+30+r()*80,y+(r()-.5)*30);g.stroke()}
+      g.strokeStyle='#1f6fd6';g.lineWidth=3;g.strokeRect(40,120,90,60);g.beginPath();g.arc(240,150,34,0,6.3);g.stroke();g.beginPath();g.moveTo(130,150);g.lineTo(206,150);g.lineTo(196,142);g.moveTo(206,150);g.lineTo(196,158);g.stroke()});
+  if(kind==='screen') return canvasTex(320,180,(g,w,h)=>{g.fillStyle='#06141f';g.fillRect(0,0,w,h);g.strokeStyle='#19e3ff';g.lineWidth=3;g.strokeRect(3,3,w-6,h-6);
+      for(let i=0;i<9;i++){const bh=20+r()*100;g.fillStyle=i%3?'#19e3ff':'#ff2bd6';g.fillRect(24+i*32,h-20-bh,20,bh)}g.fillStyle='rgba(25,227,255,.5)';g.fillRect(14,h-20,w-28,2)});
+  if(kind==='vent') return canvasTex(200,120,(g,w,h)=>{g.fillStyle='#9aa8b6';g.fillRect(0,0,w,h);g.fillStyle='#4a5663';for(let y=14;y<h-8;y+=14)g.fillRect(12,y,w-24,6);g.strokeStyle='#6d7b89';g.lineWidth=6;g.strokeRect(3,3,w-6,h-6)});
+  if(kind==='window') return canvasTex(360,220,(g,w,h)=>{const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#bfe8ff');gr.addColorStop(1,'#6fb8ee');g.fillStyle=gr;g.fillRect(0,0,w,h);
+      g.fillStyle='rgba(255,255,255,.35)';g.beginPath();g.moveTo(60,0);g.lineTo(120,0);g.lineTo(40,h);g.lineTo(-20,h);g.fill();g.strokeStyle='#5f6d7b';g.lineWidth=12;g.strokeRect(4,4,w-8,h-8);g.beginPath();g.moveTo(w/2,0);g.lineTo(w/2,h);g.stroke()});
+  return canvasTex(200,200,(g,w,h)=>{g.fillStyle='#f2c230';g.fillRect(0,0,w,h);g.strokeStyle='#161a20';g.lineWidth=8;g.strokeRect(4,4,w-8,h-8);
+      g.fillStyle='#161a20';g.beginPath();g.moveTo(100,26);g.lineTo(168,128);g.lineTo(32,128);g.closePath();g.fill();g.fillStyle='#f2c230';g.font='bold 76px sans-serif';g.textAlign='center';g.fillText('!',100,118);
+      g.fillStyle='#161a20';g.font='bold 25px sans-serif';g.fillText(({dikkat:'DİKKAT',gozluk:'GÖZLÜK TAK',kimyasal:'KİMYASAL'})[seed]||'DİKKAT',100,170)});
+}
+function labelTex(txt,col){return canvasTex(512,128,(g,w,h)=>{g.fillStyle='#07151f';g.fillRect(0,0,w,h);g.strokeStyle=col;g.lineWidth=6;g.strokeRect(6,6,w-12,h-12);g.fillStyle='#fff';g.shadowColor=col;g.shadowBlur=18;g.font='800 62px "Oxanium","Segoe UI",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(txt,w/2,h/2+3)})}
+
+/* ---------- props ---------- */
+function benchItems(g,len,seed){
+  const r=rng(seed);const n=Math.floor(len/.9);
+  for(let i=0;i<n;i++){const x=-len/2+.5+i*(len-1)/(Math.max(1,n-1))*(n>1?1:0)+(n===1?len/2-.5:0),t=r();const y=.93,z=(r()-.5)*.4;
+    if(t<.34){C(.13,.13,.34,glass,x,y+.17,z,g,14,false);C(.115,.115,.18+r()*.1,glow([0x19e3ff,0xff2bd6,0x2dffa4,0xffb04a][r()*4|0],.9),x,y+.1,z,g,14,false)}
+    else if(t<.62){S(.17,glass,x,y+.17,z,g);C(.05,.05,.22,glass,x,y+.4,z,g,10,false);S(.14,glow(0x2dffa4,.8),x,y+.14,z,g)}
+    else if(t<.82){B(.5,.06,.26,mat(0x2c3844),x,y+.03,z,g);for(let k=0;k<4;k++)C(.036,.036,.3,glass,x-.17+k*.113,y+.2,z,g,8,false)}
+    else {B(.4,.26,.3,mat(0x27313c),x,y+.13,z,g);B(.3,.1,.02,glow(0x2dffa4,1.2),x,y+.14,z+.16,g)} }
+}
+function pBench(o){const g=new THREE.Group(),L=o.len;B(L,.85,1.1,mat(0xe6ecf2),0,.425,0,g);B(L+.06,.08,1.2,mat(0x2a3440),0,.89,0,g);B(L,.12,1.0,mat(0x1d2630),0,.06,0,g);
+  for(let x=-L/2+.9;x<L/2-.4;x+=1.8)B(.02,.7,.02,mat(0xaab6c2),x,.45,.56,g);benchItems(g,L,Math.round(L*13));return{g,w:L,d:1.2}}
+function pShelf(o){const g=new THREE.Group(),L=o.len,r=rng(Math.round(L*31));B(L,2.3,.7,mat(0xdfe7ee),0,1.15,0,g);B(L-.12,2.1,.5,mat(0x1d2832),0,1.15,.1,g,false);
+  for(let y=.55;y<2.2;y+=.55){B(L-.12,.04,.55,mat(0xaab6c2),0,y,.1,g,false);for(let x=-L/2+.3;x<L/2-.2;x+=.38+r()*.2){const h=.18+r()*.22;C(.07,.07,h,glow([0x19e3ff,0xff2bd6,0x2dffa4,0xffb04a,0xa78bfa][r()*5|0],.55),x,y+h/2+.02,.25,g,10,false)}}
+  B(L-.08,2.05,.03,glass,0,1.15,.37,g,false);return{g,w:L,d:.7}}
+function pBarrel(o){const g=new THREE.Group();C(.45,.45,1,mat(o.c,{roughness:.4,metalness:.2}),0,.5,0,g);C(.47,.47,.07,mat(0x1d2630),0,.25,0,g);C(.47,.47,.07,mat(0x1d2630),0,.75,0,g);C(.4,.4,.04,mat(0x333c47),0,1.02,0,g);return{g,w:.95,d:.95}}
+function pCrates(){const g=new THREE.Group(),m=mat(0xb68850,{roughness:.8}),d=mat(0x7a5a33);for(const [x,y,z] of [[0,.5,0],[1.05,.5,.1],[.5,1.5,.05]]){B(1,1,1,m,x,y,z,g);B(1.03,.1,1.03,d,x,y+.3,z,g);B(1.03,.1,1.03,d,x,y-.3,z,g)}return{g,w:2.05,d:1.1}}
+function pBlocks(){const g=new THREE.Group();B(1.3,.9,1.3,mat(0xd63a3a),-1.5,.45,0,g);B(.9,.9,.9,mat(0x2b6fd6),0,.45,.2,g);B(1.8,.9,1.2,mat(0xe8b923),1.7,.45,-.05,g);return{g,w:4.3,d:1.4}}
+function pScale(){const g=new THREE.Group();B(1.3,.18,1.3,mat(0x28323d),0,.09,0,g);B(1.1,.04,1.1,mat(0xaab6c2,{metalness:.6}),0,.2,0,g);C(.05,.05,1.3,mat(0x28323d),0,.75,-.6,g);const t=B(.62,.4,.1,glow(0x2dffa4,.9),0,1.3,-.55,g);t.rotation.x=-.25;return{g,w:1.3,d:1.3}}
+function pTank(){const g=new THREE.Group();C(.95,.95,.18,mat(0x1d2630),0,.09,0,g);C(.9,.9,2.2,glass,0,1.28,0,g,24,false);C(.86,.86,1.6,mat(0x1fa8ff,{emissive:0x0a4a80,emissiveIntensity:.9,transparent:true,opacity:.65}),0,.98,0,g,24,false);C(.95,.95,.16,mat(0x1d2630),0,2.46,0,g);return{g,w:1.9,d:1.9}}
+function pRack(){const g=new THREE.Group(),r=rng(11);B(.95,2.2,.8,mat(0x19212b,{metalness:.4}),0,1.1,0,g);for(let y=.3;y<2.05;y+=.2){B(.8,.1,.02,mat(0x0b1016),0,y,.41,g,false);for(let x=-.3;x<=.3;x+=.12)if(r()>.35)B(.05,.05,.02,glow([0x2dffa4,0x19e3ff,0xff2bd6,0xffb04a][r()*4|0],1.6),x,y,.42,g,false)}return{g,w:.95,d:.8}}
+function pPress(){const g=new THREE.Group(),m=mat(0xe6a21a,{metalness:.3,roughness:.5}),st=mat(0x6a7684,{metalness:.7,roughness:.35});B(2.2,.25,1.4,mat(0x28323d),0,.125,0,g);C(.12,.12,2.3,st,-.8,1.4,-.35,g);C(.12,.12,2.3,st,.8,1.4,-.35,g);B(2.2,.45,.9,m,0,2.5,-.3,g);C(.28,.28,.5,mat(0x1f6fd6),0,2.05,-.3,g);C(.14,.14,.8,st,0,1.45,-.3,g);B(.9,.14,.8,st,0,1.0,-.3,g);B(1.2,.35,.9,mat(0x3a4552),0,.42,-.3,g);B(.34,.3,.1,glow(0x2dffa4,1),.9,.5,.2,g);return{g,w:2.2,d:1.4}}
+function pMicro(){const g=new THREE.Group(),m=mat(0xf0f4f8,{metalness:.2});B(.5,.1,.4,m,0,.97,0,g);const a=C(.05,.05,.5,m,0,1.22,-.12,g);a.rotation.x=.25;const t=C(.06,.06,.4,mat(0x222a33),0,1.35,.05,g);t.rotation.x=-.3;B(.3,.02,.26,mat(0x222a33),0,1.08,.04,g);return{g,w:.5,d:.4,noCol:true}}
+const PROPS={bench:pBench,shelf:pShelf,barrel:pBarrel,crates:pCrates,blocks:pBlocks,scale:pScale,tank:pTank,rack:pRack,press:pPress,micro:pMicro};
+
+/* ---------- robot ---------- */
+function makeRobot(){
+  const g=new THREE.Group(),body=mat(0xeef3f8,{roughness:.35,metalness:.3}),dark=mat(0x1a2330,{roughness:.5}),gl=glow(0x19e3ff,1.8);
+  const mk2=(x)=>{const l=new THREE.Group();l.position.set(x,.4,0);B(.24,.36,.3,dark,0,-.18,0,l);B(.3,.08,.4,body,0,-.38,.05,l);g.add(l);return l};
+  const legL=mk2(-.2),legR=mk2(.2);
+  B(.82,.72,.62,body,0,.98,0,g);B(.5,.26,.03,gl,0,1.02,.32,g,false);B(.6,.08,.5,dark,0,.64,0,g);
+  const arm=(x)=>{const a=new THREE.Group();a.position.set(x,1.25,0);B(.16,.52,.2,body,0,-.26,0,a);B(.2,.14,.22,dark,0,-.56,0,a);g.add(a);return a};
+  const armL=arm(-.52),armR=arm(.52);
+  C(.12,.12,.12,dark,0,1.4,0,g);
+  const head=new THREE.Group();head.position.y=1.68;g.add(head);
+  B(.7,.48,.58,body,0,0,0,head);B(.56,.28,.04,dark,0,.01,.3,head,false);B(.11,.11,.03,gl,-.13,.02,.325,head,false);B(.11,.11,.03,gl,.13,.02,.325,head,false);
+  C(.09,.09,.12,dark,-.4,0,0,head,12).rotation.z=Math.PI/2;C(.09,.09,.12,dark,.4,0,0,head,12).rotation.z=Math.PI/2;
+  C(.02,.02,.3,dark,0,.38,0,head,8);const ball=S(.07,glow(0xffb04a,2),0,.57,0,head);
+  g.scale.setScalar(.95);g.userData={legL,legR,armL,armR,head,ball};
+  g.traverse(o=>{if(o.isMesh)o.castShadow=true});return g;
+}
+
+/* ---------- robot model (Blender .glb) ---------- */
+function loadRobotModel(){
+  if(!THREE.GLTFLoader)return;
+  // .glb dosyası base64 metin olarak yayınlanıyor (sunucu .glb sunmuyor); burada ikili veriye çevrilip okunuyor.
+  fetch('assets/saynso_robot.glb.txt').then(r=>r.text()).then(t=>{
+   const bin=atob(t.trim()),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+   new THREE.GLTFLoader().parse(u8.buffer,'',gltf=>{
+    const m=gltf.scene;m.scale.setScalar(1.15);
+    m.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;if(o.material){o.material.metalness=Math.min(o.material.metalness||0,.15);o.material.roughness=Math.max(o.material.roughness||0,.6)}}});
+    robot.children.slice().forEach(c=>robot.remove(c));robot.add(m);robot.scale.setScalar(1);robot.userData.model=true;
+    mixer=new THREE.AnimationMixer(m);
+    const find=n=>gltf.animations.find(a=>a.name===n);
+    actIdle=find('Idle')?mixer.clipAction(find('Idle')):null;actWalk=find('Walk')?mixer.clipAction(find('Walk')):null;
+    if(actIdle){actIdle.play();curAct=actIdle}
+    window.__synso&&(window.__synso.modelLoaded=true,window.__synso.anims=gltf.animations.map(a=>a.name));
+   },e=>console.warn('robot model not loaded, using fallback',e));
+  }).catch(e=>console.warn('robot model not loaded, using fallback',e));
+}
+function animateModel(dt){
+  if(!mixer)return;
+  const want=(R.speed>.25&&actWalk)?actWalk:actIdle;
+  if(want&&want!==curAct){want.reset().play();if(curAct)curAct.crossFadeTo(want,.18,false);curAct=want}
+  if(actWalk)actWalk.timeScale=2.3;
+  mixer.update(dt);
+}
+
+/* ---------- state ---------- */
+const newState=()=>({node:'main',chosen:null,fbDone:false,done:false,unlocked:false,path:null,pts:0,red:0,yellow:0,miss:false,reward:0,rk:null,tier:null});
+let qState = Q.map(newState);
+let spawnX=0;
+let roomIdx=0, mode='start', monitorOpen=false, colliders=[], roomGroup=null, termPos={x:0,z:0}, doorX=0, doorAmt=0, doorTarget=0, termScreen=null, pulse=[], blink=[];
+const keys={}; const robot=makeRobot(); scene.add(robot); robot.visible=false; loadRobotModel();
+const R={x:0,z:5.6,face:0,phase:0,speed:0};
+let mixer=null,actIdle=null,actWalk=null,curAct=null;
+let doorParts=null, camT=new THREE.Vector3(), camInit=false;
+
+function disposeGroup(g){g.traverse(o=>{if(o.geometry)o.geometry.dispose()});scene.remove(g)}
+
+/* ---------- build room ---------- */
+function termScreenDraw(done,n){
+  const g=termScreen.userData.g,w=256,h=160;g.fillStyle=done?'#05231a':'#04121f';g.fillRect(0,0,w,h);g.strokeStyle=done?'#2dffa4':'#19e3ff';g.lineWidth=4;g.strokeRect(4,4,w-8,h-8);
+  g.textAlign='center';g.textBaseline='middle';g.shadowBlur=14;g.shadowColor=done?'#2dffa4':'#19e3ff';g.fillStyle='#fff';
+  g.font='800 40px "Oxanium","Segoe UI",sans-serif';g.fillText(done?'✔ TAMAM':'SORU '+n,w/2,64);g.font='700 22px "Oxanium","Segoe UI",sans-serif';g.fillStyle=done?'#2dffa4':'#ff2bd6';g.fillText(done?'KAPI AÇIK':'[ E ]',w/2,112);
+  termScreen.needsUpdate=true;
+}
+function buildRoom(i){
+  if(roomGroup)disposeGroup(roomGroup);
+  const cfg=ROOMS[i%ROOMS.length],g=new THREE.Group();roomGroup=g;scene.add(g);colliders=[];pulse=[];blink=[];
+  doorX=cfg.doorX;doorAmt=0;doorTarget=qState[i].done?1:0;
+  // floor
+  const fl=new THREE.Mesh(new THREE.PlaneGeometry(W,D),new THREE.MeshStandardMaterial({map:floorTex,roughness:.55,metalness:.05}));fl.rotation.x=-Math.PI/2;fl.receiveShadow=true;g.add(fl);
+  const out=new THREE.Mesh(new THREE.PlaneGeometry(90,90),new THREE.MeshBasicMaterial({color:0x07111c}));out.rotation.x=-Math.PI/2;out.position.y=-.02;g.add(out);
+  // hazard strip + guide lights
+  const hz=new THREE.Mesh(new THREE.PlaneGeometry(DW,.7),new THREE.MeshStandardMaterial({map:hazTex,roughness:.7}));hz.rotation.x=-Math.PI/2;hz.position.set(doorX,.012,-D/2+1.2);hz.receiveShadow=true;g.add(hz);
+  const strip=(w,d,x,z)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),new THREE.MeshBasicMaterial({color:0x19e3ff}));m.rotation.x=-Math.PI/2;m.position.set(x,.014,z);g.add(m)};
+  strip(W-.6,.06,0,D/2-.35);strip(.06,D-1,-W/2+.35,0);strip(.06,D-1,W/2-.35,0);
+  // walls
+  const wm=mat(0xb4c3d2,{roughness:.8}),wd=mat(0x27323f),th=.4;
+  const wall=(w,h,d,x,y,z)=>B(w,h,d,wm,x,y,z,g);
+  wall(.4,WH,D+.8,-W/2-th/2,WH/2,0);wall(.4,WH,D+.8,W/2+th/2,WH/2,0);
+  const lw=(doorX-DW/2)+W/2,rw=W/2-(doorX+DW/2);
+  wall(lw,WH,th,-W/2+lw/2,WH/2,-D/2-th/2);wall(rw,WH,th,W/2-rw/2,WH/2,-D/2-th/2);wall(DW,WH-2.7,th,doorX,2.7+(WH-2.7)/2,-D/2-th/2);
+  B(W+.8,.5,.3,mat(0x8fa2b5),0,.25,D/2+.15,g);B(W+.8,.06,.34,glow(0x19e3ff,1.4),0,.52,D/2+.15,g,false);
+  // baseboards + neon
+  B(W,.25,.08,wd,0,.125,-D/2+.04,g);B(.08,.25,D,wd,-W/2+.04,.125,0,g);B(.08,.25,D,wd,W/2-.04,.125,0,g);
+  B(W,.05,.03,glow(0x19e3ff,1.3),0,1.15,-D/2+.02,g,false);B(.03,.05,D,glow(0x19e3ff,1.3),-W/2+.02,1.15,0,g,false);B(.03,.05,D,glow(0x19e3ff,1.3),W/2-.02,1.15,0,g,false);
+  // door
+  const dm=mat(0x8fa0b2,{metalness:.7,roughness:.35});
+  const pL=B(DW/2,2.7,.16,dm,doorX-DW/4,1.35,-D/2-.05,g),pR=B(DW/2,2.7,.16,dm,doorX+DW/4,1.35,-D/2-.05,g);
+  B(DW/2-.2,.05,.02,glow(0x19e3ff,1),doorX-DW/4,1.4,-D/2+.04,g,false);B(DW/2-.2,.05,.02,glow(0x19e3ff,1),doorX+DW/4,1.4,-D/2+.04,g,false);
+  B(.12,2.7,.3,wd,doorX-DW/2-.06,1.35,-D/2-.1,g);B(.12,2.7,.3,wd,doorX+DW/2+.06,1.35,-D/2-.1,g);
+  const lmat=new THREE.MeshStandardMaterial({color:0xff3030,emissive:0xff2020,emissiveIntensity:2.2});
+  const lightBar=mk(new THREE.BoxGeometry(DW,.14,.12),lmat,doorX,2.62,-D/2+.04,g,false);
+  const dl=new THREE.PointLight(0xff3030,.9,6);dl.position.set(doorX,2.4,-D/2+.8);g.add(dl);
+  const sign=new THREE.Mesh(new THREE.PlaneGeometry(2.4,.6),new THREE.MeshBasicMaterial({map:labelTex(i<Q.length-1?`GÖREV ${i+2} ▲`:'ÇIKIŞ ▲','#19e3ff')}));sign.position.set(doorX,3.06,-D/2+.02);g.add(sign);
+  const gf=new THREE.Mesh(new THREE.PlaneGeometry(DW,1.6),new THREE.MeshBasicMaterial({color:0x2dffa4,transparent:true,opacity:0}));gf.rotation.x=-Math.PI/2;gf.position.set(doorX,.02,-D/2+1.9);g.add(gf);
+  doorParts={pL,pR,lmat,dl,gf,lightBar};
+  // props
+  for(const [t,x,z,rot,o] of cfg.props){const p=PROPS[t](o||{});p.g.position.set(x,0,z);p.g.rotation.y=rot*Math.PI/180;g.add(p.g);
+    if(!p.noCol){const sw=(rot===90||rot===270);colliders.push({x,z,hw:(sw?p.d:p.w)/2,hd:(sw?p.w:p.d)/2})}}
+  // decals
+  cfg.deco.forEach(([k,wl,pos,y,extra],n)=>{
+    if(k==='pipe'){const a=Math.min(pos,y),b=Math.max(pos,y),len=b-a,py=extra;const p=C(.13,.13,len,mat(0x6f8bb0,{metalness:.6,roughness:.4}),0,0,0,g,12);p.rotation.z=Math.PI/2;p.position.set((a+b)/2,py,-D/2+.22);
+      for(let x=a+.6;x<b;x+=2)B(.1,.1,.16,wd,x,py,-D/2+.1,g,false);return}
+    const sz={board:[1.9,1.15],screen:[1.7,.95],vent:[1,.6],window:[1.9,1.15],sign:[.8,.8]}[k];const tex=decalTex(k,k==='sign'?extra:n+i*3);
+    const m=new THREE.Mesh(new THREE.PlaneGeometry(sz[0],sz[1]),new THREE.MeshBasicMaterial({map:tex}));
+    if(wl==='N'){m.position.set(pos,y,-D/2+.02)}else if(wl==='W'){m.position.set(-W/2+.02,y,pos);m.rotation.y=Math.PI/2}else{m.position.set(W/2-.02,y,pos);m.rotation.y=-Math.PI/2}g.add(m)});
+  // terminal
+  const [tx,tz]=cfg.term;termPos={x:tx,z:tz};const t=new THREE.Group();t.position.set(tx,0,tz);g.add(t);
+  B(2.2,.8,1,mat(0xdde5ec),0,.4,0,t);B(2.3,.06,1.1,mat(0x232d38),0,.83,0,t);B(.7,.03,.25,mat(0x222a33),-.2,.88,.22,t);B(.14,.3,.14,mat(0x222a33),0,1.02,-.2,t);
+  B(1.15,.74,.08,mat(0x10161d),0,1.4,-.2,t);
+  termScreen=canvasTex(256,160,()=>{});const sm=new THREE.Mesh(new THREE.PlaneGeometry(1.02,.64),new THREE.MeshBasicMaterial({map:termScreen}));sm.position.set(0,1.4,-.155);t.add(sm);termScreenDraw(qState[i].done,i+1);
+  const ring=new THREE.Mesh(new THREE.RingGeometry(.62,.76,40),new THREE.MeshBasicMaterial({color:0x19e3ff,transparent:true,opacity:.7,side:THREE.DoubleSide}));ring.rotation.x=-Math.PI/2;ring.position.set(tx,.03,tz+1.6);g.add(ring);pulse.push(ring);
+  const tl=new THREE.PointLight(0x19e3ff,.8,7);tl.position.set(tx,1.8,tz+.8);g.add(tl);
+  colliders.push({x:tx,z:tz,hw:1.15,hd:.55});
+  if(qState[i].done)openVisual(1);
+  sun.target.position.set(0,0,0);
+}
+function openVisual(a){
+  const p=doorParts;p.pL.position.x=doorX-DW/4-a*(DW/2-.04);p.pR.position.x=doorX+DW/4+a*(DW/2-.04);
+  const ok=a>.15;p.lmat.color.set(ok?0x2dffa4:0xff3030);p.lmat.emissive.set(ok?0x2dffa4:0xff2020);p.dl.color.set(ok?0x2dffa4:0xff3030);p.gf.material.opacity=a*.28;
+}
+
+/* ---------- movement / collision ---------- */
+const RAD=.42;
+function blocked(x,z){for(const c of colliders)if(Math.abs(x-c.x)<c.hw+RAD&&Math.abs(z-c.z)<c.hd+RAD)return true;return false}
+function inBounds(x,z){
+  if(x<-W/2+.7||x>W/2-.7||z>D/2-.6)return false;
+  if(z<-D/2+.7){return doorAmt>.8&&Math.abs(x-doorX)<DW/2-.45&&z>-D/2-1.2}
+  return true;
+}
+function placeRobot(x){x=clamp(x,-W/2+1,W/2-1);const z0=D/2-1.3;if(blocked(x,z0)||!inBounds(x,z0)){let best=x,bd=99;for(let c=-W/2+1;c<=W/2-1;c+=.25){if(!blocked(c,z0)&&inBounds(c,z0)&&Math.abs(c-x)<bd){bd=Math.abs(c-x);best=c}}x=best}R.x=x;R.z=z0;R.face=Math.PI;R.phase=0;robot.visible=true;robot.position.set(R.x,0,R.z);robot.rotation.y=Math.PI;camInit=false}
+
+/* ---------- input ---------- */
+const MAP={KeyW:'up',ArrowUp:'up',KeyS:'down',ArrowDown:'down',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right'};
+addEventListener('keydown',e=>{
+  if(mode==='msg'){if(['Enter','Space','KeyE'].includes(e.code)){e.preventDefault();closeMsg()}return}
+  if(monitorOpen){monitorKey(e);return}
+  const m=MAP[e.code];if(m){keys[m]=true;e.preventDefault()}
+  if(e.code==='KeyE'&&mode==='play'){interact()}
+});
+addEventListener('keyup',e=>{const m=MAP[e.code];if(m)keys[m]=false});
+addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
+document.querySelectorAll('#touch [data-k]').forEach(b=>{const k=b.dataset.k;b.addEventListener('pointerdown',e=>{keys[k]=true;e.preventDefault()});['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false))});
+$('#tE').addEventListener('pointerdown',e=>{e.preventDefault();if(mode==='play'&&!monitorOpen)interact()});
+/* ---------- audio ---------- */
+let ac;function AC(){ac=ac||new(window.AudioContext||window.webkitAudioContext)();return ac}
+function beep(f=660,d=.09,type='square',v=.025,when=0){try{AC();const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+when;o.type=type;o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+
+/* ---------- menu music (7 sn döngü) ---------- */
+const music={buf:null,src:null,gain:null,on:true,loading:false};
+function loadMusic(){
+  if(music.buf||music.loading)return;music.loading=true;
+  fetch('assets/saynso_menu_muzik.wav.txt').then(r=>r.text()).then(t=>{
+    const bin=atob(t.trim()),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+    return new Promise((ok,no)=>AC().decodeAudioData(u.buffer,ok,no));
+  }).then(b=>{music.buf=b;music.loading=false;syncMusic()}).catch(()=>{music.loading=false});
+}
+function syncMusic(){
+  const want=music.on&&mode==='start';
+  if(want){
+    if(!music.buf){loadMusic();return}
+    try{AC().resume()}catch(e){}
+    if(music.src)return;
+    const a=AC(),src=a.createBufferSource(),g=a.createGain();src.buffer=music.buf;src.loop=true;
+    g.gain.setValueAtTime(0,a.currentTime);g.gain.linearRampToValueAtTime(.32,a.currentTime+1.2);
+    src.connect(g);g.connect(a.destination);src.start();music.src=src;music.gain=g;
+  }else if(music.src){
+    const src=music.src,g=music.gain,a=AC();music.src=null;music.gain=null;
+    try{g.gain.cancelScheduledValues(a.currentTime);g.gain.setValueAtTime(g.gain.value,a.currentTime);g.gain.linearRampToValueAtTime(0,a.currentTime+.5);src.stop(a.currentTime+.55)}catch(e){try{src.stop()}catch(_){}}
+  }
+}
+function setMusicBtn(){$('#musicBtn').textContent=music.on?'♪ MÜZİK: AÇIK':'♪ MÜZİK: KAPALI'}
+$('#musicBtn').addEventListener('click',e=>{e.stopPropagation();music.on=!music.on;setMusicBtn();syncMusic()});
+['pointerdown','keydown','touchstart'].forEach(ev=>addEventListener(ev,()=>{if(mode==='start')syncMusic()},{capture:true}));
+document.addEventListener('visibilitychange',()=>{try{if(document.hidden)ac&&ac.suspend();else if(ac&&(mode==='start'||mode!=='end'))ac.resume()}catch(e){}});
+loadMusic();
+
+/* ---------- stars / score ---------- */
+const RED='#ff3b3b', YEL='#ffd21f';
+const STAR=c=>`<svg class="star" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,1.8 14.9,8.6 22.2,9.2 16.6,14 18.4,21.2 12,17.3 5.6,21.2 7.4,14 1.8,9.2 9.1,8.6" fill="${c}" stroke="rgba(0,0,0,.4)" stroke-width="1" stroke-linejoin="round"/></svg>`;
+const SKULLIMG=`<img class="skull" alt="Kafatası" src="${SKULL_SRC}">`;
+function totals(){let p=0,r=0,y=0;qState.forEach(st=>{p+=st.pts;r+=st.red;y+=st.yellow});return{p,r,y}}
+function renderScore(){
+  const t=totals();
+  $('#hudScore').innerHTML=`<span class="pts">${t.p}<small>PUAN</small></span><span class="st">${STAR(RED)}${t.r}</span><span class="st">${STAR(YEL)}${t.y}</span>`;
+  $('#mScore').innerHTML=`<span class="st" style="display:inline-flex;gap:6px;align-items:center">${t.p} PUAN ${STAR(RED)}${t.r} ${STAR(YEL)}${t.y}</span>`;
+}
+function tierOf(st){return st.path==='red'?(st.miss?'small':'full'):(st.miss?'skull':'yellow')}
+
+/* ---------- HUD ---------- */
+const el={prompt:$('#prompt'),toast:$('#toast'),fade:$('#fade'),monitor:$('#monitor'),hud:$('#hud')};
+let toastT;function toast(msg){el.toast.textContent=msg;el.toast.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>el.toast.classList.remove('on'),2600)}
+function updateHud(){$('#hudRoom').textContent=`GÖREV ${roomIdx+1}/${Q.length} · ${META[roomIdx].lab}`}
+function nearTerm(){return Math.hypot(R.x-termPos.x,R.z-(termPos.z+1.1))<2.3}
+function nearDoor(){return Math.abs(R.x-doorX)<DW/2+1.2&&R.z<-D/2+2.6}
+function interact(){if(nearTerm()&&!qState[roomIdx].done)openMonitor()}
+el.prompt.addEventListener('click',()=>{if(mode==='play'&&!monitorOpen)interact()});
+
+/* ---------- mystery message (Gizemli Mesaj) ---------- */
+let msgCb=null;
+function showMsg(sub,body,cb,big){
+  for(const k in keys)keys[k]=false;msgCb=cb;mode='msg';
+  $('#msgSub').textContent=sub||'';$('#msgSub').hidden=!sub;
+  const b=$('#msgBody');b.textContent=body;b.className='rt'+(big?' big':'');
+  $('#msg').hidden=false;beep(740,.07,'triangle',.03);beep(988,.09,'triangle',.03,.08);
+}
+function closeMsg(){if($('#msg').hidden)return;$('#msg').hidden=true;const cb=msgCb;msgCb=null;if(cb)cb()}
+function showMission(cb){const m=META[roomIdx];showMsg(`${m.taskNo}. GÖREV · ${m.lab}`,m.mission,cb,true)}
+$('#msgOk').addEventListener('click',closeMsg);
+$('#hudMsg').addEventListener('click',()=>{if(mode==='play'&&!monitorOpen)showMission(()=>{mode='play'})});
+
+/* ---------- question engine ---------- */
+let typeTimer=null;
+function curNode(){const q=Q[roomIdx],st=qState[roomIdx];return st.node==='main'?{stem:null,options:q.options}:q.intermediate.find(n=>n.id===st.node)}
+function openMonitor(){monitorOpen=true;for(const k in keys)keys[k]=false;el.monitor.hidden=false;beep(880,.08);beep(1320,.1,'square',.02,.08);renderQ()}
+function closeMonitor(){
+  monitorOpen=false;clearInterval(typeTimer);const st=qState[roomIdx];if(st.chosen)st.fbDone=true;el.monitor.hidden=true;beep(520,.08);
+  if(st.done&&!st.unlocked){st.unlocked=true;onSolved();if(CH.exitMessage&&roomIdx<Q.length-1)setTimeout(()=>{if(mode==='play'&&!monitorOpen)showMsg(`${META[roomIdx].taskNo}. GÖREV TAMAMLANDI`,CH.exitMessage,()=>{mode='play'},false)},450)}
+}
+$('#mClose').addEventListener('click',closeMonitor);
+const MEDALKEY={full:'altin',small:'gumus',yellow:'bronz',skull:'yok'};
+function medalImg(tier,cls){const k=MEDALKEY[tier];return k==='yok'?SKULLIMG:`<img class="${cls||'medal'}" alt="${esc(((CH.medals||{})[k]||{}).name||'')}" src="assets/madalya_${k}.png">`}
+function renderResult(){
+  const st=qState[roomIdx],m=META[roomIdx];
+  $('#qTag').textContent='GÖREV SONUÇ';$('#qPrompt').innerHTML='';$('#qOpts').innerHTML='';$('#qFb').hidden=true;
+  const title={full:m.fullTitle,small:m.smallTitle,yellow:m.yellowTitle,skull:m.skullTitle}[st.tier];
+  const md=(CH.medals||{})[MEDALKEY[st.tier]]||{};
+  let stars='';for(let i=0;i<st.red;i++)stars+=STAR(RED);for(let i=0;i<st.yellow;i++)stars+=STAR(YEL);
+  const res=$('#qRes');res.hidden=false;res.className='t-'+st.tier;
+  res.innerHTML=`<div class="medalrow">${st.tier==='skull'?SKULLIMG:medalImg(st.tier)}<div class="mside"><div class="mname">${esc(md.name||'')}</div><div class="stars">${stars}</div><div class="pt">${st.pts} PUAN</div></div></div><div class="rt1">${esc(title)}</div>${st.tier==='skull'&&m.skullDetail?`<div class="rt2">${esc(m.skullDetail)}</div>`:''}<div class="rtm">${esc(md.text||'')}</div>`;
+  const nx=$('#qNext');nx.innerHTML='';const b=document.createElement('button');b.type='button';b.className='btn ok';b.id='nextBtn';b.textContent='Devam ▶';b.addEventListener('click',closeMonitor);nx.appendChild(b);
+  $('#qRight').scrollTop=0;
+}
+function renderQ(){
+  const i=roomIdx,q=Q[i],st=qState[i],node=curNode();
+  $('#mTitle').textContent=`GÖREV ${i+1} · ${META[i].lab}`;$('#mCount').textContent=`SORU ${i+1} / ${Q.length}`;renderScore();
+  const img=$('#qImg');const src=`assets/soru_${q.id}.png`;if(!img.getAttribute('src')||!img.getAttribute('src').endsWith(src)){img.style.maxWidth='';img.onload=()=>{img.style.maxWidth=Math.round(img.naturalWidth*1.7)+'px'};img.src=src}
+  $('#qStem').innerHTML=q.stem.map((p,k)=>`<p class="${q.stem.length>1&&k===q.stem.length-1?'ask':''}">${esc(p)}</p>`).join('');
+  if(st.done){renderResult();return}
+  $('#qRes').hidden=true;
+  $('#qTag').textContent=st.node==='main'?'ANA SORU':'ARA SORU';
+  $('#qPrompt').innerHTML=node.stem?node.stem.map(p=>`<p>${esc(p)}</p>`).join(''):'';
+  const box=$('#qOpts');box.innerHTML='';
+  node.options.forEach(o=>{const b=document.createElement('button');b.type='button';b.className='opt';b.dataset.key=o.key;
+    b.innerHTML=`<b>${esc(o.key.toUpperCase())}</b><span>${esc(o.text)}</span>`;
+    if(st.chosen){b.disabled=true;if(o.key===st.chosen)b.classList.add(CONFIG.markAnswers?(o.correct?'ok':'bad'):'picked')}
+    b.addEventListener('click',()=>choose(o.key));box.appendChild(b)});
+  const fb=$('#qFb'),nx=$('#qNext');nx.innerHTML='';
+  if(st.chosen){const o=node.options.find(x=>x.key===st.chosen);fb.hidden=false;fb.className='fb'+(CONFIG.markAnswers?(o.correct?' ok':' bad'):'');
+    $('#fbReward').innerHTML=st.reward?`<span class="reward">${STAR(st.rk==='red'?RED:YEL)}+${st.reward} PUAN</span>`:'';
+    if(st.fbDone){$('#fbText').textContent=o.feedback;showNext(o)}else startTyping(o)}
+  else{fb.hidden=true}
+  $('#qRight').scrollTop=0;
+}
+function startTyping(o){
+  clearInterval(typeTimer);const t=o.feedback,box=$('#fbText');let n=0;box.textContent='';
+  typeTimer=setInterval(()=>{n=Math.min(t.length,n+3);box.textContent=t.slice(0,n);if(n>=t.length){clearInterval(typeTimer);qState[roomIdx].fbDone=true;showNext(o)}},22);
+}
+function showNext(o){
+  const nx=$('#qNext');nx.innerHTML='';const b=document.createElement('button');b.type='button';b.className='btn'+(o.next==='END'?' ok':'');b.id='nextBtn';
+  b.textContent=o.next==='END'?'Görevi tamamla ✔':'Devam ▶';b.addEventListener('click',proceed);nx.appendChild(b);
+  const r=$('#qRight');r.scrollTo({top:r.scrollHeight,behavior:'smooth'});
+}
+function choose(key){
+  const st=qState[roomIdx];if(st.chosen)return;const node=curNode(),o=node.options.find(x=>x.key===key);if(!o)return;
+  st.chosen=key;st.fbDone=false;st.reward=0;st.rk=null;
+  if(st.node==='main'){st.path=o.correct?'red':'yellow';if(o.correct){st.pts+=PR;st.red++;st.reward=PR;st.rk='red'}}
+  else if(o.correct){if(st.path==='red'){st.pts+=PR;st.red++;st.reward=PR;st.rk='red'}else{st.pts+=PY;st.yellow++;st.reward=PY;st.rk='yellow'}}
+  else st.miss=true;
+  beep(o.correct?880:240,.1,o.correct?'triangle':'sawtooth',.03);
+  renderQ();renderScore();
+}
+function skipTyping(){const st=qState[roomIdx];if(!st.chosen||st.fbDone)return;clearInterval(typeTimer);st.fbDone=true;const o=curNode().options.find(x=>x.key===st.chosen);$('#fbText').textContent=o.feedback;showNext(o)}
+function proceed(){
+  const st=qState[roomIdx];if(!st.chosen||!st.fbDone)return;const o=curNode().options.find(x=>x.key===st.chosen);
+  if(o.next==='END'){st.done=true;st.tier=tierOf(st);beep(660,.1,'triangle',.04);beep(990,.16,'triangle',.04,.1);renderQ()}
+  else{st.node=o.next;st.chosen=null;st.fbDone=false;st.reward=0;renderQ()}
+}
+function monitorKey(e){
+  if(e.code==='Escape'){closeMonitor();e.preventDefault();return}
+  const st=qState[roomIdx];
+  if(['Enter','Space','KeyE'].includes(e.code)){e.preventDefault();if(st.done){closeMonitor();return}if(st.chosen&&!st.fbDone)skipTyping();else if(st.chosen)proceed();return}
+  if(!st.chosen&&!st.done&&e.key.length===1){const idx='abcd'.indexOf(e.key.toLowerCase());const node=curNode();if(idx>=0&&node.options[idx]){e.preventDefault();choose(node.options[idx].key)}}
+}
+$('#fbText').addEventListener('click',skipTyping);
+function onSolved(){
+  termScreenDraw(true,roomIdx+1);doorTarget=1;toast('KAPI AÇILDI');beep(440,.1,'triangle',.04);beep(660,.1,'triangle',.04,.1);beep(880,.18,'triangle',.04,.2);
+}
+
+/* ---------- flow ---------- */
+function goNext(){
+  if(mode!=='play')return;mode='transition';el.fade.classList.add('on');beep(300,.3,'triangle',.03);
+  setTimeout(()=>{
+    if(roomIdx>=ROOMS_N()-1||roomIdx>=Q.length-1){showEnd();el.fade.classList.remove('on');return}
+    const px=doorX;roomIdx++;spawnX=px;buildRoom(roomIdx%ROOMS.length);placeRobot(px);updateHud();el.fade.classList.remove('on');
+    showMission(()=>{mode='play'});
+  },650);
+}
+function ROOMS_N(){return Q.length}
+function showEnd(){
+  mode='end';robot.visible=false;el.hud.hidden=true;el.prompt.hidden=true;$('#touch').hidden=true;
+  const t=totals();
+  $('#sum').innerHTML=META.map((m,i)=>{const st=qState[i];let stx='';for(let k=0;k<st.red;k++)stx+=STAR(RED);for(let k=0;k<st.yellow;k++)stx+=STAR(YEL);if(st.tier==='skull')stx=SKULLIMG;
+    return `<div class="row"><b>${m.taskNo}. ${esc(m.target)}</b><span class="md">${st.tier==='skull'?'':medalImg(st.tier,'')}</span><span class="stx">${stx}</span><b>${st.pts} P</b></div>`}).join('')+`<div class="tot">TOPLAM ${t.p} PUAN</div>`;
+  const end=$('#end');end.hidden=false;end.querySelectorAll('.conf').forEach(n=>n.remove());
+  const cols=['#19e3ff','#ff2bd6','#2dffa4','#ffffff','#ffb04a'];
+  for(let k=0;k<46;k++){const c=document.createElement('i');c.className='conf';c.style.left=Math.random()*100+'%';c.style.background=cols[k%5];c.style.animationDuration=(3.5+Math.random()*4)+'s';c.style.animationDelay=(-Math.random()*6)+'s';end.appendChild(c)}
+  beep(523,.15,'triangle',.04);beep(659,.15,'triangle',.04,.15);beep(784,.15,'triangle',.04,.3);beep(1047,.4,'triangle',.04,.45);
+}
+/* chapter select */
+let selCh=0;
+function renderChapters(){
+  const box=$('#chapters');box.innerHTML='';
+  CHAPTERS.forEach((c,i)=>{const b=document.createElement('button');b.type='button';b.className='card'+(i===selCh?' sel':'');
+    b.innerHTML=`<small>BÖLÜM ${c.order}</small><h3>${esc(c.title)}</h3><p>${esc(c.subtitle||'')}</p><span class="sc">${c.rooms.length} GÖREV</span>`;
+    b.addEventListener('click',()=>{selCh=i;renderChapters();beep(660,.05)});box.appendChild(b)});
+  if(CONFIG.comingSoon){const b=document.createElement('button');b.type='button';b.className='card';b.disabled=true;b.innerHTML=`<small>BÖLÜM ${CHAPTERS.length+1}</small><h3>YAKINDA</h3><p>Yeni bölüm eklendiğinde burada görünür.</p>`;box.appendChild(b)}
+}
+function showMenu(){
+  mode='start';robot.visible=false;el.hud.hidden=true;el.prompt.hidden=true;$('#touch').hidden=true;el.monitor.hidden=true;monitorOpen=false;
+  $('#msg').hidden=true;$('#end').hidden=true;$('#start').hidden=false;renderChapters();setMusicBtn();syncMusic();
+}
+function startGame(){
+  CH=CHAPTERS[selCh];META=CH.rooms;Q=META.map(r=>r.question);PR=CH.pointsRed;PY=CH.pointsYellow;
+  qState=Q.map(newState);window.__synso&&(window.__synso.Q=Q,window.__synso.qState=qState);
+  spawnX=0;roomIdx=0;buildRoom(0);placeRobot(0);updateHud();renderScore();$('#start').hidden=true;$('#end').hidden=true;el.hud.hidden=false;
+  if(matchMedia('(pointer:coarse)').matches)$('#touch').hidden=false;
+  beep(440,.08);beep(880,.12,'square',.02,.08);
+  const go=()=>showMission(()=>{mode='play';toast('Yürümek için WASD / oklar · Etkileşim için E')});
+  showMsg(CH.intro2?'1. MESAJ':'',CH.intro,()=>{if(CH.intro2)showMsg('2. MESAJ',CH.intro2,go,false);else go()},false);
+  syncMusic();
+}
+$('#play').addEventListener('click',startGame);$('#again').addEventListener('click',startGame);$('#toMenu').addEventListener('click',showMenu);$('#hudMenu').addEventListener('click',()=>{if(mode==='play'&&!monitorOpen)showMenu()});
+renderChapters();
+
+/* ---------- loop ---------- */
+function resize(){const a=$('#stage');const w=a.clientWidth||innerWidth,h=a.clientHeight||innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();
+buildRoom(0);
+let last=performance.now();
+function frame(now){
+  requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000);last=now;const t=now/1000;
+  if(mode==='play'&&!monitorOpen){
+    let vx=(keys.right?1:0)-(keys.left?1:0),vz=(keys.down?1:0)-(keys.up?1:0);const len=Math.hypot(vx,vz);
+    if(len){vx/=len;vz/=len;const sp=4.4*dt;let nx=R.x+vx*sp,nz=R.z+vz*sp;if(!blocked(nx,R.z)&&inBounds(nx,R.z))R.x=nx;if(!blocked(R.x,nz)&&inBounds(R.x,nz))R.z=nz;
+      const ta=Math.atan2(vx,vz);let d=ta-R.face;d=Math.atan2(Math.sin(d),Math.cos(d));R.face+=d*Math.min(1,14*dt);R.phase+=dt*11;R.speed=lerp(R.speed,1,Math.min(1,10*dt))}
+    else R.speed=lerp(R.speed,0,Math.min(1,10*dt));
+    if(doorAmt>.9&&R.z<-D/2+.15&&Math.abs(R.x-doorX)<DW/2)goNext();
+  }else R.speed=lerp(R.speed,0,Math.min(1,10*dt));
+  // robot anim
+  if(robot.visible&&robot.userData.model){robot.position.set(R.x,0,R.z);robot.rotation.y=R.face;animateModel(dt)}
+  else if(robot.visible){const u=robot.userData,s=Math.sin(R.phase)*.7*R.speed;robot.position.set(R.x,Math.abs(Math.sin(R.phase))*.07*R.speed,R.z);robot.rotation.y=R.face;
+    u.legL.rotation.x=s;u.legR.rotation.x=-s;u.armL.rotation.x=-s*.9;u.armR.rotation.x=s*.9;u.head.rotation.z=Math.sin(R.phase*.5)*.04*R.speed;u.head.position.y=1.68+Math.sin(t*2)*.012;u.ball.material.emissiveIntensity=1.2+Math.sin(t*5)*.9}
+  // door
+  doorAmt=lerp(doorAmt,doorTarget,Math.min(1,3*dt));if(Math.abs(doorAmt-doorTarget)<.002)doorAmt=doorTarget;if(doorParts)openVisual(doorAmt);
+  pulse.forEach(r=>{const k=1+Math.sin(t*3)*.12;r.scale.set(k,k,1);r.material.opacity=qState[roomIdx].done?0:.45+Math.sin(t*3)*.25});
+  // prompt
+  if(mode==='play'&&!monitorOpen){
+    let txt='',cls='';
+    if(nearTerm()&&!qState[roomIdx].done)txt='E — Görevi başlat';
+    else if(!qState[roomIdx].done&&nearDoor()){txt='KİLİTLİ — önce terminaldeki soruyu çöz';cls='lock'}
+    el.prompt.hidden=!txt;if(txt){if(el.prompt.textContent!==txt)el.prompt.textContent=txt;if(el.prompt.className!==cls)el.prompt.className=cls}
+  }else el.prompt.hidden=true;
+  // camera
+  const asp=camera.aspect,sc=clamp(1.78/asp,1.08,2.1),k=clamp((1.7-asp)*1.3+.18,.18,.85);
+  if(mode==='play'||mode==='transition'||mode==='msg'){
+    const tg=new THREE.Vector3(lerp(0,R.x,k),0,lerp(.6,R.z,k)),des=tg.clone().add(new THREE.Vector3(0,16*sc,9.6*sc));
+    if(!camInit){camera.position.copy(des);camT.copy(tg);camInit=true}else{const f=1-Math.exp(-5*dt);camera.position.lerp(des,f);camT.lerp(tg,f)}
+    camera.lookAt(camT);
+  }else{camera.position.set(Math.sin(t*.12)*5,15.5*sc,10.5*sc+Math.cos(t*.12)*1.2);camera.lookAt(0,0,-.4)}
+  renderer.render(scene,camera);
+}
+// start-screen backdrop
+mode='start';requestAnimationFrame(frame);
+window.__synso={music,syncMusic,Q,qState,CHAPTERS,totals,closeMsg,showMenu,R,get mode(){return mode},get room(){return roomIdx},colliders:()=>colliders,inBounds,blocked,term:()=>termPos,door:()=>doorX,
+  teleport:(x,z)=>{R.x=x;R.z=z},build:i=>{doorAmt=0;doorTarget=0;buildRoom(i)},openMonitor,proceed,choose,skipTyping,setDoor:()=>{doorAmt=1}};
+})();
+</script>
